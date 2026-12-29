@@ -131,7 +131,7 @@ pub struct PortKey<'a> {
     pub hash: Option<&'a str>,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Library {
     #[serde(default)]
     pub games: Vec<StoredGame>,

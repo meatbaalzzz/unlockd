@@ -9,7 +9,7 @@ use unlockd_types::Game;
 use super::App;
 use crate::error::{ApiError, ApiResult};
 use crate::paths::quiver_candidates;
-use crate::process::lock;
+use crate::process::{contain, lock};
 use crate::quiver;
 
 #[derive(Deserialize)]
@@ -57,8 +57,7 @@ impl App {
         let all = quiver::read(&dir);
         let games = {
             let mut st = lock(&self.state);
-            let ids = st.library.import_quiver(&all, &p.ids);
-            self.library_changed(&st)?;
+            let ids = self.change_library(&mut st, |l| Ok(l.import_quiver(&all, &p.ids)))?;
             ids.iter().filter_map(|id| st.game(id).ok()).collect()
         };
         self.watch_quiver();
@@ -71,10 +70,12 @@ impl App {
             return;
         }
         let Some(dir) = self.quiver_dir() else { return };
-        let all = quiver::read(&dir);
+        let Some(all) = contain(|| quiver::read(&dir)) else {
+            return;
+        };
         let mut st = lock(&self.state);
         if st.library.sync_quiver(&all) {
-            self.library_changed_quietly(&st);
+            self.library_changed(&st);
             drop(st);
             self.check_roms();
         }

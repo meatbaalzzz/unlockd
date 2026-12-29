@@ -303,13 +303,16 @@ impl PortFile {
         // `pread` does not promise a single load of the word. A torn value mixes two frames,
         // and cannot come out the same twice.
         let mut last = self.word(OFF_FRAME)?;
-        loop {
+        for _ in 0..16 {
             let again = self.word(OFF_FRAME)?;
             if again == last {
-                return Ok(again);
+                break;
             }
             last = again;
         }
+        // A counter that never rests belongs to a broken port. Any value will do: slots prove
+        // which frame they hold.
+        Ok(last)
     }
 
     pub fn control(&self) -> io::Result<Control> {

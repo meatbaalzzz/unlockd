@@ -2,7 +2,7 @@
 //! a client that stalls or misbehaves only affects itself.
 
 use std::fs::{self, Permissions};
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, Read, Write};
 use std::net::Shutdown;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -14,10 +14,11 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{Value, json};
+use zeroize::{Zeroize, Zeroizing};
 
-use crate::error::{ApiError, ApiResult};
+use crate::error::{ApiError, ApiResult, Code};
 use crate::log;
-use crate::process::{lock, spawn_thread};
+use crate::process::{contain, lock, spawn_thread};
 
 pub const MAX_REQUEST: usize = 64 * 1024;
 const MAX_CLIENTS: usize = 64;
@@ -220,29 +221,96 @@ impl Drop for CloseOnDrop<'_> {
     }
 }
 
+/// Splits the stream into lines. Written by hand because a request may hold a password, and
+/// this erases every byte once the request has been answered.
+struct Lines<R> {
+    stream: R,
+    /// Always this full length; `filled` says how much of it is in use.
+    buf: Zeroizing<Vec<u8>>,
+    filled: usize,
+}
+
+enum Line {
+    /// The first bytes of `buf`, without the newline. Call `consume` after use.
+    Complete(usize),
+    TooLong,
+    End,
+}
+
+impl<R: Read> Lines<R> {
+    fn new(stream: R) -> Self {
+        Self {
+            stream,
+            buf: Zeroizing::new(vec![0; 4096]),
+            filled: 0,
+        }
+    }
+
+    fn next(&mut self) -> io::Result<Line> {
+        let mut searched = 0;
+        loop {
+            if let Some(at) = self.buf[searched..self.filled]
+                .iter()
+                .position(|b| *b == b'\n')
+            {
+                let length = searched + at;
+                return Ok(if length > MAX_REQUEST {
+                    Line::TooLong
+                } else {
+                    Line::Complete(length)
+                });
+            }
+            searched = self.filled;
+            if self.filled > MAX_REQUEST {
+                return Ok(Line::TooLong);
+            }
+            if self.filled == self.buf.len() {
+                // Not Vec::resize, which would free the old bytes without erasing them.
+                let mut larger = vec![0; self.buf.len() * 2];
+                larger[..self.filled].copy_from_slice(&self.buf);
+                self.buf = Zeroizing::new(larger);
+            }
+            match self.stream.read(&mut self.buf[self.filled..]) {
+                Ok(0) if self.filled == 0 => return Ok(Line::End),
+                Ok(0) => return Ok(Line::Complete(self.filled)),
+                Ok(n) => self.filled += n,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    /// Erases a line and its newline.
+    fn consume(&mut self, length: usize) {
+        let used = (length + 1).min(self.filled);
+        self.buf.copy_within(used..self.filled, 0);
+        self.buf[self.filled - used..self.filled].zeroize();
+        self.filled -= used;
+    }
+}
+
 fn read_requests(stream: UnixStream, conn: &Arc<Conn>, handler: &impl Handler) {
-    let mut reader = BufReader::new(stream);
-    let mut buf = Vec::new();
+    let mut lines = Lines::new(stream);
     loop {
-        buf.clear();
-        let limit = MAX_REQUEST as u64 + 1;
-        match reader.by_ref().take(limit).read_until(b'\n', &mut buf) {
-            Ok(0) | Err(_) => return,
-            Ok(_) => {}
+        match lines.next() {
+            Ok(Line::Complete(length)) => {
+                let request = lines.buf[..length].trim_ascii();
+                if !request.is_empty() {
+                    conn.busy.store(true, Ordering::Release);
+                    conn.send(answer(request, conn, handler));
+                    conn.busy.store(false, Ordering::Release);
+                }
+                lines.consume(length);
+            }
+            Ok(Line::TooLong) => {
+                conn.send(reply(
+                    &Value::Null,
+                    Err(ApiError::bad_request("request too large")),
+                ));
+                return;
+            }
+            Ok(Line::End) | Err(_) => return,
         }
-        if buf.len() > MAX_REQUEST {
-            conn.send(reply(
-                &Value::Null,
-                Err(ApiError::bad_request("request too large")),
-            ));
-            return;
-        }
-        if buf.trim_ascii().is_empty() {
-            continue;
-        }
-        conn.busy.store(true, Ordering::Release);
-        conn.send(answer(&buf, conn, handler));
-        conn.busy.store(false, Ordering::Release);
     }
 }
 
@@ -255,7 +323,9 @@ fn answer(request: &[u8], conn: &Arc<Conn>, handler: &impl Handler) -> Arc<str> 
     let id = request.remove("id").unwrap_or_default();
     let params = request.remove("params").unwrap_or_default();
     let result = match request.get("method").and_then(Value::as_str) {
-        Some(method) => handler.call(conn, method, params),
+        // A bug in one method costs that request, not the daemon.
+        Some(method) => contain(|| handler.call(conn, method, params))
+            .unwrap_or_else(|| Err(ApiError::new(Code::Io, "internal error"))),
         None => Err(ApiError::bad_request("missing method")),
     };
     reply(&id, result)
@@ -272,6 +342,7 @@ fn reply(id: &Value, result: ApiResult<Value>) -> Arc<str> {
 mod tests {
     use super::*;
     use crate::process::{TestDir, test_dir};
+    use std::io::{BufRead, BufReader};
     use std::path::PathBuf;
 
     struct Echo(Arc<Hub>);
@@ -328,6 +399,39 @@ mod tests {
     }
 
     #[test]
+    fn requests_are_split_and_erased() {
+        /// Hands out the input in small pieces.
+        struct Trickle<'a>(&'a [u8], usize);
+        impl Read for Trickle<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                let n = self.1.min(buf.len()).min(self.0.len());
+                buf[..n].copy_from_slice(&self.0[..n]);
+                self.0 = &self.0[n..];
+                Ok(n)
+            }
+        }
+        let long = "s".repeat(MAX_REQUEST);
+        let input = format!("secret\n\n{long}\nlast");
+        for step in [1, 7, 100_000] {
+            let mut lines = Lines::new(Trickle(input.as_bytes(), step));
+            for expected in ["secret", "", &long, "last"] {
+                let Ok(Line::Complete(n)) = lines.next() else {
+                    panic!("no line")
+                };
+                assert_eq!(&lines.buf[..n], expected.as_bytes());
+                lines.consume(n);
+                assert!(lines.buf[lines.filled..].iter().all(|b| *b == 0));
+            }
+            assert!(matches!(lines.next(), Ok(Line::End)));
+        }
+        for newline in ["", "\n"] {
+            let input = format!("s{long}{newline}");
+            let mut lines = Lines::new(input.as_bytes());
+            assert!(matches!(lines.next(), Ok(Line::TooLong)));
+        }
+    }
+
+    #[test]
     fn answers_and_survives_garbage() {
         let (path, _hub, _dir) = start("server-basic");
         let mode = fs::metadata(&path).unwrap().permissions().mode();
@@ -365,8 +469,10 @@ mod tests {
         assert_eq!(big.line()["error"]["message"], "request too large");
         assert_eq!(big.line(), Value::Null, "disconnected");
         let mut broken = Client::new(&path);
-        broken.send(b"{\"method\":\"panic\"}\n");
-        assert_eq!(broken.line(), Value::Null, "disconnected");
+        broken.send(b"{\"method\":\"panic\"}\n{\"id\":2,\"method\":\"echo\"}\n");
+        assert_eq!(broken.line()["error"]["message"], "internal error");
+        assert_eq!(broken.line()["id"], 2, "still served");
+        drop(broken);
         good.send(b"{\"id\":1,\"method\":\"echo\"}\n");
         assert_eq!(good.line()["id"], 1);
         wait_until(|| lock(&hub.clients).len() == 1);

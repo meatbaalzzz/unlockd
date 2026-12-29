@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, sync_channel};
 use std::time::{Duration, Instant};
 
 use serde_json::json;
@@ -11,8 +11,8 @@ use unlockd_types::{Achievement, ServerState, SessionState, Source, Toast, Toast
 
 use super::{App, LiveSession, State, UPDATE_INTERVAL, now_ms};
 use crate::library::{PortKey, StoredGame};
-use crate::process::{lock, spawn_thread};
-use crate::{consoles, text};
+use crate::process::{contain, lock, spawn_thread};
+use crate::{consoles, log, text};
 
 impl App {
     pub(super) fn run_events(&self, rx: &Receiver<EngineEvent>) {
@@ -28,7 +28,10 @@ impl App {
                 Some(at) => rx.recv_timeout(at.saturating_duration_since(Instant::now())),
             };
             match event {
-                Ok(e) => self.engine_event(e),
+                Ok(e) => {
+                    // One odd event must not end the session of every other game.
+                    contain(|| self.engine_event(e));
+                }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
             }
@@ -135,7 +138,7 @@ impl App {
         if let Some(s) = st.sessions.get(&session_id) {
             self.hub.emit("session.started", &st.session(s));
         }
-        self.library_changed_quietly(&st);
+        self.library_changed(&st);
         drop(st);
         self.session_updated(info);
     }
@@ -165,19 +168,21 @@ impl App {
             return;
         };
         if let Some(g) = st.library.get_mut(&s.game_id) {
-            g.play_time += s.started.elapsed().as_secs();
+            let seconds = s.started.elapsed().as_secs();
+            g.play_time = g.play_time.saturating_add(seconds);
             g.last_played = Some(now_ms());
         }
         st.last_session.insert(s.game_id.clone(), Instant::now());
         st.ended.insert(session_id.into(), s.game_id.clone());
         self.hub.emit("session.ended", &st.session(&s));
-        self.library_changed_quietly(st);
+        self.library_changed(st);
         self.overlay.sessions(st.sessions.len());
     }
 
     fn unlocked(&self, session_id: &str, achievement: &Achievement) {
         let game = {
             let mut st = lock(&self.state);
+            st.last_unlock = Some(Instant::now());
             if let Some(s) = st.sessions.get_mut(session_id) {
                 // "Connected" after an achievement would be old news.
                 s.announced = true;
@@ -203,7 +208,9 @@ impl App {
             badge_url: Some(achievement.badge_url.clone()),
             game: game.map(|g| g.ra.map_or(g.name, |ra| ra.title)),
         });
-        self.update_account(|a| a.softcore_points += achievement.points);
+        self.update_account(|a| {
+            a.softcore_points = a.softcore_points.saturating_add(achievement.points);
+        });
     }
 
     /// Leaves everything saved. Games keep running.
@@ -211,17 +218,28 @@ impl App {
         let engine = lock(&self.engine).take();
         if let Some(mut engine) = engine {
             // Bounded, because the engine or a request using it may be waiting for the network.
-            let limit = Instant::now() + Duration::from_secs(4);
+            const LIMIT: Duration = Duration::from_secs(5);
+            let give_up = Instant::now() + LIMIT;
+            let pending = engine.pending_unlocks();
+            let (tx, rx) = sync_channel(1);
             let _ = spawn_thread("engine-stop", move || {
-                while Instant::now() < limit {
+                while Instant::now() < give_up {
                     match Arc::try_unwrap(engine) {
-                        Ok(e) => return e.shutdown(),
+                        Ok(mut e) => {
+                            let _ = tx.send(e.stop());
+                            return;
+                        }
                         Err(shared) => engine = shared,
                     }
                     std::thread::sleep(Duration::from_millis(20));
                 }
             });
-            let _ = events_done.recv_timeout(Duration::from_secs(4));
+            let lost = rx.recv_timeout(LIMIT).unwrap_or(pending);
+            // The last events arrive before the engine is gone.
+            let _ = events_done.recv_timeout(Duration::from_secs(1));
+            if lost > 0 {
+                log!("warning: unlocks lost because they could not be delivered: {lost}");
+            }
         }
         let mut st = lock(&self.state);
         let open: Vec<String> = st.sessions.keys().cloned().collect();

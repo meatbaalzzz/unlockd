@@ -383,6 +383,7 @@ dependencies = [
  "signal-hook",
  "unlockd-engine",
  "unlockd-types",
+ "zeroize",
 ]
 
 [[package]]

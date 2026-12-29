@@ -13,6 +13,7 @@ use unlockd_types::{Art, Console, Kind, QuiverGame, Runner};
 
 use crate::consoles;
 use crate::paths::is_executable;
+use crate::store::read_regular;
 
 pub const FILES: [&str; 4] = [
     "library.json",
@@ -20,6 +21,11 @@ pub const FILES: [&str; 4] = [
     "catalog.json",
     "apps-folder.json",
 ];
+
+/// A century, in seconds. Anything above is damage.
+const MAX_PLAY_TIME: u64 = 100 * 366 * 86_400;
+/// The year 2100, in milliseconds.
+const MAX_DATE: i64 = 4_102_444_800_000;
 
 /// Raw `.bin` is left out: too many other files use it.
 const ROM_EXTENSIONS: &[&str] = &[
@@ -93,7 +99,7 @@ pub fn read(dir: &Path) -> Vec<Entry> {
 }
 
 fn read_json(path: &Path) -> Value {
-    fs::read(path)
+    read_regular(path)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
@@ -118,8 +124,14 @@ fn entry(id: &str, slug: Option<&str>, install: &Value, info: &Value, apps_dir: 
             logo: web("logo"),
         },
         installed: install.is_object(),
-        last_played: install["lastPlayed"].as_f64().map(|v| v as i64),
-        play_time: install["playTime"].as_f64().map_or(0, |v| v as u64),
+        last_played: install["lastPlayed"]
+            .as_f64()
+            .map(|v| v as i64)
+            .filter(|v| (1..=MAX_DATE).contains(v)),
+        // Casting turns negative numbers into 0.
+        play_time: install["playTime"]
+            .as_f64()
+            .map_or(0, |v| (v as u64).min(MAX_PLAY_TIME)),
         ..Default::default()
     };
     if !e.installed {
@@ -225,12 +237,7 @@ fn rom(folder: Option<&Path>, install: &Value, info: &Value, apps_dir: &Path) ->
 /// Some ports store the chosen ROM in `rompath.txt`. Under Proton that is a Windows path
 /// whose drive letter means nothing here, so look for its tail near the game instead.
 fn rom_from_text(folder: &Path, apps_dir: &Path) -> Option<PathBuf> {
-    let mut content = String::new();
-    fs::File::open(folder.join("rompath.txt"))
-        .ok()?
-        .take(8192)
-        .read_to_string(&mut content)
-        .ok()?;
+    let content = String::from_utf8(read_regular(&folder.join("rompath.txt")).ok()?).ok()?;
     let line = content
         .trim_start_matches('\u{feff}')
         .lines()
@@ -442,6 +449,34 @@ mod tests {
         fs::remove_file(f.dir.join("catalog.json")).unwrap();
         fs::remove_file(f.dir.join("installs.json")).unwrap();
         assert!(super::read(&f.dir).is_empty());
+    }
+
+    #[test]
+    fn absurd_times_are_clamped() {
+        let mut f = Fixture::new("quiver-times");
+        let mut read = |time: f64, date: f64| {
+            f.installs = json!({"g": {"playTime": time, "lastPlayed": date}});
+            let e = f.only();
+            (e.play_time, e.last_played)
+        };
+        assert_eq!(read(1e300, -1e300), (MAX_PLAY_TIME, None));
+        assert_eq!(read(-5.0, 1e300), (0, None));
+        assert_eq!(read(60.5, 1e12), (60, Some(1_000_000_000_000)));
+    }
+
+    #[test]
+    fn a_pipe_in_place_of_a_file_does_not_block() {
+        let mut f = Fixture::new("quiver-pipe");
+        f.installs = json!({"g": {"folder": "Demo"}});
+        f.file("Demo/x", b"", 0o644);
+        assert_eq!(f.only().name, "Demo");
+        for p in ["library.json", "Games/Demo/rompath.txt"] {
+            let made = std::process::Command::new("mkfifo")
+                .arg(f.dir.join(p))
+                .status();
+            assert!(made.unwrap().success());
+        }
+        assert_eq!(f.only().rom_path, None);
     }
 
     #[test]

@@ -13,6 +13,7 @@ use std::fmt;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -136,23 +137,56 @@ struct Shared {
     events: Sender<EngineEvent>,
     credentials: Mutex<Option<Credentials>>,
     sessions: Mutex<HashMap<String, Entry>>,
+    /// Unlocks that sessions gave up on when the engine shut down.
+    abandoned: AtomicU32,
+    stopping: AtomicBool,
+    /// Wakes the supervisor.
+    wake: File,
 }
 
 struct Entry {
     inbox: Sender<Msg>,
     /// `None` once the port is gone and only unlocks are left to deliver.
     info: Option<SessionInfo>,
+    /// Unlocks the server does not have yet.
+    undelivered: u32,
+}
+
+enum Room {
+    Free,
+    /// This port already has its session.
+    Taken,
+    Full,
 }
 
 impl Shared {
-    fn register(&self, id: &str, inbox: Sender<Msg>, info: SessionInfo, limit: usize) -> bool {
-        let mut sessions = self.sessions.lock().unwrap();
-        if sessions.contains_key(id) || sessions.len() >= limit {
-            return false;
+    /// Sessions that only have unlocks left to deliver do not take up room: there may be many
+    /// after playing without a connection.
+    fn room(&self, id: &str, limit: usize) -> Room {
+        let sessions = self.sessions.lock().unwrap();
+        if sessions.contains_key(id) {
+            Room::Taken
+        } else if sessions.values().filter(|e| e.info.is_some()).count() >= limit {
+            Room::Full
+        } else {
+            Room::Free
         }
-        let info = Some(info);
-        sessions.insert(id.to_owned(), Entry { inbox, info });
-        true
+    }
+
+    fn register(&self, inbox: Sender<Msg>, info: SessionInfo) {
+        let entry = Entry {
+            inbox,
+            info: Some(info.clone()),
+            undelivered: 0,
+        };
+        let mut sessions = self.sessions.lock().unwrap();
+        sessions.insert(info.port.session_id, entry);
+    }
+
+    fn set_undelivered(&self, id: &str, count: u32) {
+        if let Some(entry) = self.sessions.lock().unwrap().get_mut(id) {
+            entry.undelivered = count;
+        }
     }
 
     fn publish(&self, info: &SessionInfo) {
@@ -165,10 +199,18 @@ impl Shared {
         if let Some(entry) = self.sessions.lock().unwrap().get_mut(id) {
             entry.info = None;
         }
+        self.wake();
     }
 
-    fn forget(&self, id: &str) {
-        self.sessions.lock().unwrap().remove(id);
+    /// `lost` unlocks will never be delivered.
+    fn forget(&self, id: &str, lost: u32) {
+        let mut sessions = self.sessions.lock().unwrap();
+        self.abandoned.fetch_add(lost, Ordering::Relaxed);
+        sessions.remove(id);
+    }
+
+    fn wake(&self) {
+        let _ = (&self.wake).write_all(&1u64.to_ne_bytes());
     }
 
     fn broadcast(&self, msg: impl Fn() -> Msg) {
@@ -181,7 +223,6 @@ impl Shared {
 /// Dropping the engine shuts it down.
 pub struct Engine {
     shared: Arc<Shared>,
-    stop: File,
     supervisor: Option<JoinHandle<()>>,
 }
 
@@ -195,12 +236,13 @@ impl Engine {
             events,
             credentials: Mutex::new(cfg.credentials),
             sessions: Mutex::new(HashMap::new()),
+            abandoned: AtomicU32::new(0),
+            stopping: AtomicBool::new(false),
+            wake: supervisor::event_fd()?,
         });
-        let stop = supervisor::event_fd()?;
-        let supervisor = Supervisor::new(Arc::clone(&shared), stop.try_clone()?)?;
+        let supervisor = Supervisor::new(Arc::clone(&shared))?;
         Ok(Engine {
             shared,
-            stop,
             supervisor: Some(std::thread::spawn(move || supervisor.run())),
         })
     }
@@ -296,16 +338,35 @@ impl Engine {
         })
     }
 
-    /// Ends every session. Waits a few seconds at most for unlocks already being sent.
-    pub fn shutdown(self) {}
+    /// Unlocks shown to the player that the server does not have yet, also from games that
+    /// were closed since. They exist in memory only: after [`Engine::stop`], what is left here
+    /// is lost.
+    pub fn pending_unlocks(&self) -> u32 {
+        let sessions = self.shared.sessions.lock().unwrap();
+        let waiting: u32 = sessions.values().map(|e| e.undelivered).sum();
+        waiting + self.shared.abandoned.load(Ordering::Relaxed)
+    }
+
+    /// Ends every session. Waits a few seconds at most for unlocks already being sent, and
+    /// returns how many could not be delivered.
+    pub fn stop(&mut self) -> u32 {
+        self.shared.stopping.store(true, Ordering::Relaxed);
+        self.shared.wake();
+        if let Some(supervisor) = self.supervisor.take() {
+            let _ = supervisor.join();
+        }
+        self.pending_unlocks()
+    }
+
+    /// [`Engine::stop`] for callers that do not need the count.
+    pub fn shutdown(mut self) {
+        self.stop();
+    }
 }
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        let _ = self.stop.write_all(&1u64.to_ne_bytes());
-        if let Some(supervisor) = self.supervisor.take() {
-            let _ = supervisor.join();
-        }
+        self.stop();
     }
 }
 

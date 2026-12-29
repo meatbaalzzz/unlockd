@@ -12,12 +12,11 @@ pub const UNL_AUTH: c_int = 2;
 pub const UNL_NOT_FOUND: c_int = 3;
 pub const UNL_SERVER: c_int = 4;
 pub const UNL_ABORTED: c_int = 5;
+pub const UNL_WRONG_CONSOLE: c_int = 6;
 
 pub const UNL_EVENT_UNLOCKED: c_int = 1;
 pub const UNL_EVENT_COMPLETED: c_int = 2;
-pub const UNL_EVENT_SERVER_ERROR: c_int = 3;
-pub const UNL_EVENT_DISCONNECTED: c_int = 4;
-pub const UNL_EVENT_RECONNECTED: c_int = 5;
+pub const UNL_EVENT_REFUSED: c_int = 3;
 
 pub const UNL_DONE_LOGIN: c_int = 1;
 pub const UNL_DONE_LOAD: c_int = 2;
@@ -82,8 +81,13 @@ unsafe extern "C" {
     ) -> *mut unl_client;
     pub fn unl_client_free(client: *mut unl_client);
     pub fn unl_client_login(client: *mut unl_client, username: *const c_char, token: *const c_char);
-    pub fn unl_client_load(client: *mut unl_client, hash: *const c_char);
-    pub fn unl_client_reply(reply: *mut c_void, status: c_int, body: *const c_char, length: usize);
+    pub fn unl_client_load(client: *mut unl_client, hash: *const c_char, console_id: u32);
+    pub fn unl_client_reply(
+        reply: *mut c_void,
+        status: c_int,
+        body: *const c_char,
+        length: usize,
+    ) -> c_int;
     pub fn unl_client_frame(client: *mut unl_client);
     pub fn unl_client_idle(client: *mut unl_client);
     pub fn unl_client_reset(client: *mut unl_client);

@@ -10,7 +10,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use unlockd_engine::mock::{self, DEMO_HASH, MockServer, demo_game};
+use unlockd_engine::mock::{self, DEMO_HASH, MockAchievement, MockGame, MockServer, demo_game};
 use unlockd_engine::{Credentials, Engine, EngineConfig, EngineEvent, SessionInfo};
 
 pub const LIMIT: Duration = Duration::from_secs(20);
@@ -182,6 +182,33 @@ pub fn demo_binary() -> &'static Path {
         std::fs::create_dir_all(&dir).unwrap();
         mock::build_demo_port(&dir).unwrap()
     })
+}
+
+/// Addresses the demo game's first two achievements look at.
+pub const LEVEL: usize = 0x11;
+pub const COINS: usize = 0x12;
+
+/// The demo game with a single achievement, 101.
+pub fn game_with(trigger: &str) -> MockGame {
+    MockGame {
+        achievements: vec![MockAchievement {
+            trigger: trigger.into(),
+            ..demo_game().achievements[0].clone()
+        }],
+        ..demo_game()
+    }
+}
+
+/// Collects unlocks for a while, for tests that expect none.
+pub fn unlocks_within(rig: &Rig, time: Duration) -> Vec<u32> {
+    std::thread::sleep(time);
+    rig.events
+        .try_iter()
+        .filter_map(|e| match e {
+            EngineEvent::Unlocked { achievement, .. } => Some(achievement.id),
+            _ => None,
+        })
+        .collect()
 }
 
 const RAM: usize = 0x2000;

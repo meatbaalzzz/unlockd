@@ -1,5 +1,6 @@
 //! HTTP client and the server state derived from it.
 
+use std::io::Read;
 use std::sync::Mutex;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
@@ -68,10 +69,14 @@ impl Http {
     }
 
     pub fn send(&self, request: Request) -> Response {
-        let response = self.exchange(request).unwrap_or_else(|e| Response {
-            status: 0,
-            body: describe(&e).into(),
-        });
+        let response = match self.exchange(&request) {
+            // Whatever is not JSON comes from something else than the API, such as a proxy or a
+            // maintenance page. Taking it for no answer keeps its text out of everything and
+            // makes rcheevos send unlocks again instead of giving them up.
+            Ok(response) if response.is_json() => response,
+            Ok(_) => Response::new(0, "The server sent an unexpected answer".into()),
+            Err(e) => Response::new(0, describe(&e).into()),
+        };
         self.report(match response.status {
             0 | 502..=504 | 520..=525 => ServerState::Offline,
             _ => ServerState::Online,
@@ -79,21 +84,22 @@ impl Http {
         response
     }
 
-    fn exchange(&self, request: Request) -> Result<Response, ureq::Error> {
+    fn exchange(&self, request: &Request) -> Result<Response, ureq::Error> {
         let mut answer = self
             .agent
             .post(&request.url)
             .content_type(&request.content_type)
             .send(&request.body)?;
-        let body = answer
+        // Reserving the announced length saves copies, which would stay in freed memory.
+        let announced = answer.body().content_length().unwrap_or(0).min(MAX_BODY) as usize;
+        let mut body = Vec::with_capacity(announced + 1);
+        answer
             .body_mut()
             .with_config()
             .limit(MAX_BODY)
-            .read_to_vec()?;
-        Ok(Response {
-            status: answer.status().as_u16(),
-            body,
-        })
+            .reader()
+            .read_to_end(&mut body)?;
+        Ok(Response::new(answer.status().as_u16(), body))
     }
 
     fn report(&self, state: ServerState) {

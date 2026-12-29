@@ -1,14 +1,37 @@
 //! JSON files that survive crashes and are never thrown away when they cannot be read.
 
 use std::fs::{self, File, OpenOptions, Permissions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
+use rustix::fs::OFlags;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use zeroize::Zeroizing;
 
 use crate::log;
+
+/// Far above any real file, and low enough not to exhaust memory.
+const MAX_SIZE: u64 = 32 << 20;
+
+/// Reads a file, but not a pipe or a device, which could block forever or never end.
+pub fn read_regular(path: &Path) -> io::Result<Vec<u8>> {
+    let file = File::options()
+        .read(true)
+        // Opening a pipe would otherwise wait for a writer.
+        .custom_flags(OFlags::NONBLOCK.bits() as i32)
+        .open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::other("not a regular file"));
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_SIZE + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_SIZE {
+        return Err(io::Error::other("the file is too large"));
+    }
+    Ok(bytes)
+}
 
 pub fn save<T: Serialize>(path: &Path, value: &T, mode: u32) -> io::Result<()> {
     let mut bytes = serde_json::to_vec_pretty(value)?;
@@ -46,7 +69,7 @@ pub fn save<T: Serialize>(path: &Path, value: &T, mode: u32) -> io::Result<()> {
 /// to `*.bak` and reported in the log and in `warnings`. Any other failure is an error, so that the caller never
 /// overwrites data it could not read.
 pub fn load<T: DeserializeOwned>(path: &Path, warnings: &mut Vec<String>) -> io::Result<Option<T>> {
-    let bytes = match fs::read(path) {
+    let bytes = match read_regular(path) {
         Ok(b) => b,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(e) => {
@@ -77,6 +100,83 @@ pub fn load<T: DeserializeOwned>(path: &Path, warnings: &mut Vec<String>) -> io:
             ));
             Ok(None)
         }
+    }
+}
+
+/// Reads the saved login. A damaged one is deleted instead of set aside, because the copy
+/// could still hold a working token.
+pub fn load_secret<T: DeserializeOwned>(
+    path: &Path,
+    warnings: &mut Vec<String>,
+) -> io::Result<Option<T>> {
+    let bytes = match read_regular(path) {
+        Ok(b) => Zeroizing::new(b),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Zeroizing::default(),
+        Err(e) => {
+            return Err(io::Error::new(
+                e.kind(),
+                format!("cannot read {}: {e}", path.display()),
+            ));
+        }
+    };
+    let report = |r: io::Result<()>| {
+        if let Err(e) = r {
+            log!("warning: cannot delete old copies of the login: {e}");
+        }
+    };
+    if let Ok(v) = serde_json::from_slice(&bytes) {
+        report(remove_leftovers(path));
+        return Ok(Some(v));
+    }
+    if fs::symlink_metadata(path).is_ok() {
+        log!("warning: {} is damaged and was deleted", path.display());
+        warnings.push("The saved login was damaged and was deleted. Log in again.".into());
+    }
+    report(remove_secret(path));
+    Ok(None)
+}
+
+/// Deletes a file, what a symlink in its place points to, and every copy [`save`] or an
+/// older version may have left.
+pub fn remove_secret(path: &Path) -> io::Result<()> {
+    // First, so that a failure leaves the file and the logout can be tried again.
+    remove_leftovers(path)?;
+    if let Ok(real) = fs::canonicalize(path) {
+        remove_if_present(&real)?;
+    }
+    remove_if_present(path)
+}
+
+fn remove_leftovers(path: &Path) -> io::Result<()> {
+    let real = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    for p in [path, &real] {
+        let (Some(dir), Some(name)) = (p.parent(), p.file_name()) else {
+            continue;
+        };
+        let name = name.to_string_lossy();
+        let entries = match fs::read_dir(dir) {
+            Ok(e) => e,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e),
+        };
+        for entry in entries {
+            let entry = entry?;
+            let other = entry.file_name();
+            let other = other.to_string_lossy();
+            let backup = other.starts_with(&format!("{name}.")) && other.ends_with(".bak");
+            let temporary = other.starts_with(&format!(".{name}.")) && other.ends_with(".tmp");
+            if backup || temporary {
+                remove_if_present(&entry.path())?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn remove_if_present(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
     }
 }
 
@@ -123,6 +223,44 @@ mod tests {
         let read = |n: &str| fs::read_to_string(dir.join(n)).unwrap();
         assert_eq!(read("library.json.bak"), "{one");
         assert_eq!(read("library.json.1.bak"), "{two");
+    }
+
+    #[test]
+    fn pipes_devices_and_huge_files_are_refused() {
+        let dir = test_dir("store-pipe");
+        let pipe = dir.join("pipe");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.unwrap().success());
+        assert!(read_regular(&pipe).is_err());
+        assert!(read_regular(Path::new("/dev/zero")).is_err());
+        let huge = dir.join("huge");
+        File::create(&huge).unwrap().set_len(MAX_SIZE + 1).unwrap();
+        assert!(read_regular(&huge).is_err());
+    }
+
+    #[test]
+    fn deleting_a_secret_deletes_every_copy() {
+        let dir = test_dir("store-secret");
+        let path = dir.join("credentials.json");
+        let copies = [
+            "real.json",
+            "credentials.json.bak",
+            "credentials.json.1.bak",
+            ".credentials.json.42.tmp",
+            ".real.json.42.tmp",
+        ];
+        for f in copies {
+            fs::write(dir.join(f), "token").unwrap();
+        }
+        fs::write(dir.join("library.json.bak"), "games").unwrap();
+        std::os::unix::fs::symlink(dir.join("real.json"), &path).unwrap();
+        remove_secret(&path).unwrap();
+        let left: Vec<_> = fs::read_dir(&*dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(left, ["library.json.bak"]);
+        remove_secret(&path).unwrap();
     }
 
     #[test]

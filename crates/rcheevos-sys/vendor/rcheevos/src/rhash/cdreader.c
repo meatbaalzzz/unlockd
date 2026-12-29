@@ -554,7 +554,7 @@ static void* cdreader_open_gdi_track(const char* path, uint32_t track, const rc_
   void* file_handle;
   char buffer[1024];
   char mode[16] = "MODE1/";
-  char sector_size[16];
+  char sector_size[16] = ""; /* Unlockd: was uninitialised when no track is found */
   char file[256];
   int64_t track_size;
   int track_type;
@@ -618,7 +618,8 @@ static void* cdreader_open_gdi_track(const char* path, uint32_t track, const rc_
 
       while (isdigit((unsigned char)*ptr))
         ++ptr;
-      ++ptr;
+      if (*ptr) /* Unlockd: do not step over the end of the data */
+        ++ptr;
 
       while (isspace((unsigned char)*ptr))
         ++ptr;
@@ -626,7 +627,8 @@ static void* cdreader_open_gdi_track(const char* path, uint32_t track, const rc_
       lba = atoi(ptr);
       while (isdigit((unsigned char)*ptr))
         ++ptr;
-      ++ptr;
+      if (*ptr) /* Unlockd: do not step over the end of the data */
+        ++ptr;
 
       while (isspace((unsigned char)*ptr))
         ++ptr;
@@ -634,16 +636,23 @@ static void* cdreader_open_gdi_track(const char* path, uint32_t track, const rc_
       track_type = atoi(ptr);
       while (isdigit((unsigned char)*ptr))
         ++ptr;
-      ++ptr;
+      if (*ptr) /* Unlockd: do not step over the end of the data */
+        ++ptr;
 
       while (isspace((unsigned char)*ptr))
         ++ptr;
 
       ptr2 = sector_size;
       while (isdigit((unsigned char)*ptr))
-        *ptr2++ = *ptr++;
+      {
+        /* Unlockd: was unbounded. "MODE1/" and these digits must also fit in mode */
+        if (ptr2 < sector_size + sizeof(mode) - 7)
+          *ptr2++ = *ptr;
+        ++ptr;
+      }
       *ptr2 = '\0';
-      ++ptr;
+      if (*ptr) /* Unlockd */
+        ++ptr;
 
       while (isspace((unsigned char)*ptr))
         ++ptr;

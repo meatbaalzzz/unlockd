@@ -58,6 +58,7 @@ struct State {
     online: bool,
     delay: Duration,
     forgetful: bool,
+    canned: HashMap<String, (u16, String)>,
 }
 
 pub struct MockServer {
@@ -86,6 +87,7 @@ impl MockServer {
             online: true,
             delay: Duration::ZERO,
             forgetful: false,
+            canned: HashMap::new(),
         }));
         let stop = Arc::new(AtomicBool::new(false));
         let (shared, stopped) = (Arc::clone(&state), Arc::clone(&stop));
@@ -134,6 +136,12 @@ impl MockServer {
 
     pub fn set_games(&self, games: Vec<MockGame>) {
         self.state.lock().unwrap().games = games;
+    }
+
+    /// Answers every request of one kind with this status and body, whatever it asks.
+    pub fn set_answer(&self, call: &str, status: u16, body: &str) {
+        let mut state = self.state.lock().unwrap();
+        state.canned.insert(call.into(), (status, body.into()));
     }
 
     pub fn unlock(&self, achievement_id: u32) {
@@ -236,8 +244,12 @@ fn serve(stream: TcpStream, address: SocketAddr, state: &Mutex<State>) -> io::Re
             params: params.clone(),
             user_agent,
         });
-        let (status, value) = s.answer(&call, &params, &format!("http://{address}"));
-        (status, "application/json", value.to_string())
+        if let Some((status, body)) = s.canned.get(&call) {
+            (*status, "text/html", body.clone())
+        } else {
+            let (status, value) = s.answer(&call, &params, &format!("http://{address}"));
+            (status, "application/json", value.to_string())
+        }
     } else {
         // Badges and avatars.
         let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'>\

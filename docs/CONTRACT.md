@@ -64,6 +64,10 @@ through 0, so 0 only means "nothing published" before the first frame. Waiting u
 - Publish once per **emulated** frame, at a point where RAM is coherent. Do not publish
   speculative run-ahead, rewind or rollback frames.
 - Call the reset function when a save state is loaded or the console resets.
+- A sandboxed port must be given `ports/` only, never its parent: `daemon.sock` lives there and
+  can launch programs outside the sandbox.
+- After a reset, or when frames are lost, progress towards unfinished achievements starts over.
+  Unlockd prefers a missed unlock to a false one.
 - The daemon treats the whole file as hostile input and bounds-checks every field.
 - Decomps have no console RAM. They must build the regions by translating their own
   structures into the original layout. Only the port can do this.

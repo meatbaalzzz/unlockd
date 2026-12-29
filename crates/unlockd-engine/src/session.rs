@@ -24,6 +24,9 @@ const UPDATE_INTERVAL: Duration = Duration::from_secs(1);
 const QUIET_WAIT: Duration = Duration::from_millis(250);
 const ACTIVE_WAIT: Duration = Duration::from_millis(100);
 const MAX_RETRY: Duration = Duration::from_secs(120);
+/// How long an active port may publish nothing before the player is told.
+const SILENCE: Duration = Duration::from_secs(5);
+const SILENT: &str = "No frames from the game for several seconds. It may be paused";
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(3);
 
 enum Phase {
@@ -57,8 +60,14 @@ pub struct Session {
     last_reset: u32,
     /// A frame with data has arrived since attaching. Until then, empty slots are normal.
     synced: bool,
+    /// The last evaluated frame directly precedes the next one. rcheevos compares each frame
+    /// with the one before, so after a gap that comparison means nothing.
+    settled: bool,
     /// The last look found no new frame.
     quiet: bool,
+    last_frame: Instant,
+    /// The message that [`SILENT`] took the place of.
+    before_silence: Option<String>,
 }
 
 impl Session {
@@ -123,7 +132,10 @@ impl Session {
             last_seen: 0,
             last_reset: 0,
             synced: false,
+            settled: false,
             quiet: true,
+            last_frame: Instant::now(),
+            before_silence: None,
         }
     }
 
@@ -133,6 +145,8 @@ impl Session {
 
     pub fn run(mut self) {
         self.emit(EngineEvent::SessionStarted(self.info.clone()));
+        // A daemon that crashed may have left the port copying frames for nobody.
+        let _ = self.port.set_attached(false);
         self.begin();
         loop {
             let ended = self.tick().unwrap_or_else(|_| {
@@ -208,6 +222,8 @@ impl Session {
     fn release(&mut self) {
         if self.client.take().is_some() {
             let _ = self.port.set_attached(false);
+            // Its unlocks belong to an account that is no longer connected.
+            self.shared.set_undelivered(&self.info.port.session_id, 0);
         }
     }
 
@@ -217,6 +233,7 @@ impl Session {
         match failure {
             Failure::Auth => self.set_state(SessionState::NotLoggedIn, Some(message)),
             Failure::NotFound => self.set_state(SessionState::NoSet, None),
+            Failure::WrongConsole => self.set_state(SessionState::NoSet, Some(message)),
             Failure::Network | Failure::Server => {
                 let delay = Duration::from_secs(1 << self.failures.min(7)).min(MAX_RETRY);
                 self.failures += 1;
@@ -248,6 +265,8 @@ impl Session {
             return;
         }
         self.synced = false;
+        self.settled = false;
+        self.last_frame = Instant::now();
         self.phase = Phase::Active;
         let message = (summary.unsupported > 0).then(|| {
             format!(
@@ -271,7 +290,7 @@ impl Session {
                     }
                     Output::LoggedIn(Ok(())) => {
                         if let (Some(client), Some(hash)) = (&mut self.client, &self.info.hash) {
-                            client.load(hash);
+                            client.load(hash, self.info.port.console_id);
                         }
                     }
                     Output::Loaded(Ok(())) => self.activate(),
@@ -284,6 +303,7 @@ impl Session {
                         if let Some(client) = &self.client {
                             self.info.unlocked = client.summary().unlocked;
                         }
+                        self.count_undelivered();
                         self.emit(EngineEvent::Unlocked {
                             session_id: self.info.port.session_id.clone(),
                             achievement,
@@ -297,6 +317,14 @@ impl Session {
                 }
             }
         }
+    }
+
+    /// Publishes how many unlocks are left to deliver.
+    fn count_undelivered(&self) -> u32 {
+        let count = self.client.as_ref().map_or(0, Client::undelivered);
+        self.shared
+            .set_undelivered(&self.info.port.session_id, count);
+        count
     }
 
     fn completed(&self) {
@@ -316,7 +344,12 @@ impl Session {
         // then already visible.
         let ended = self.port.control()?.closed || (self.quiet && !self.port.alive());
         let progressed = match self.phase {
-            Phase::Active => self.run_frames()?,
+            Phase::Active => {
+                let evaluated = self.info.frames;
+                let progressed = self.run_frames()?;
+                self.watch_silence(self.info.frames != evaluated);
+                progressed
+            }
             Phase::Retry(at) if Instant::now() >= at => {
                 self.begin();
                 false
@@ -332,6 +365,19 @@ impl Session {
         Ok(ended)
     }
 
+    /// Tells the player when an active port stops publishing, and takes it back when it goes on.
+    fn watch_silence(&mut self, evaluated: bool) {
+        let silent = self.info.message.as_deref() == Some(SILENT);
+        if evaluated {
+            self.last_frame = Instant::now();
+            if silent {
+                self.info.message = self.before_silence.take();
+            }
+        } else if !silent && self.last_frame.elapsed() >= SILENCE {
+            self.before_silence = self.info.message.replace(SILENT.into());
+        }
+    }
+
     fn run_frames(&mut self) -> io::Result<bool> {
         let Some(client) = &mut self.client else {
             return Ok(false);
@@ -342,7 +388,7 @@ impl Session {
         let reset_count = self.port.control()?.reset_count;
         if reset_count != self.last_reset {
             self.last_reset = reset_count;
-            client.reset();
+            self.settled = false;
             // Frames up to here may be from before the reset, and comparing them with later
             // ones could unlock something by accident. Losing one is harmless: after a
             // reset the first evaluated frame can never unlock anything.
@@ -357,10 +403,14 @@ impl Session {
         if behind > u32::MAX / 2 {
             // The counter went backwards. Only a broken port does that; start over from it.
             self.last_seen = newest;
+            self.settled = false;
             return Ok(true);
         }
         let lost = behind.saturating_sub(self.port.slot_count());
         self.last_seen = self.last_seen.wrapping_add(lost);
+        if lost > 0 {
+            self.settled = false;
+        }
         if self.synced {
             self.info.dropped_frames += u64::from(lost);
         }
@@ -368,11 +418,23 @@ impl Session {
             self.last_seen = self.last_seen.wrapping_add(1);
             if self.port.read_frame(self.last_seen, &mut self.spare)? {
                 client.swap_memory(&mut self.spare);
-                client.frame();
+                if self.settled {
+                    client.frame();
+                } else {
+                    // Drops the hits collected before the gap and lets rcheevos take in this
+                    // frame, then drops the ones it got by comparing it with older memory.
+                    client.reset();
+                    client.frame();
+                    client.reset();
+                    self.settled = true;
+                }
                 self.info.frames += 1;
                 self.synced = true;
-            } else if self.synced {
-                self.info.dropped_frames += 1;
+            } else {
+                self.settled = false;
+                if self.synced {
+                    self.info.dropped_frames += 1;
+                }
             }
         }
         Ok(true)
@@ -404,6 +466,7 @@ impl Session {
                 if let Some(client) = &mut self.client {
                     client.respond(id, &response);
                     self.process_output();
+                    self.count_undelivered();
                 }
             }
             Msg::Credentials => {
@@ -426,13 +489,14 @@ impl Session {
         }
         self.shared.retire(&self.info.port.session_id);
         self.emit(EngineEvent::SessionEnded(self.info.clone()));
-        self.deliver_unlocks();
-        self.shared.forget(&self.info.port.session_id);
+        let lost = self.deliver_unlocks();
+        self.shared.forget(&self.info.port.session_id, lost);
     }
 
     /// Closing the game right after an unlock must not lose it: keeps going until the server
     /// confirms every one. Shutting down only waits for requests already on their way.
-    fn deliver_unlocks(&mut self) {
+    /// Returns how many were left when it could not wait any longer.
+    fn deliver_unlocks(&mut self) -> u32 {
         let mut deadline = self.stopping.then(|| Instant::now() + SHUTDOWN_GRACE);
         while let Some(client) = &mut self.client {
             client.idle();
@@ -443,7 +507,7 @@ impl Session {
             }
             let waiting = match deadline {
                 Some(d) => Instant::now() < d && client.awards_in_flight(),
-                None => client.awards_unconfirmed(),
+                None => client.undelivered() > 0,
             };
             if !waiting {
                 // Raises the completion event, which rcheevos holds back until the next frame.
@@ -451,20 +515,24 @@ impl Session {
                 if client.take().iter().any(|o| matches!(o, Output::Completed)) {
                     self.completed();
                 }
-                return;
+                return self.count_undelivered();
             }
             match self.inbox.recv_timeout(QUIET_WAIT) {
-                Ok(Msg::Http(id, response)) => client.respond(id, &response),
+                Ok(Msg::Http(id, response)) => {
+                    client.respond(id, &response);
+                    self.count_undelivered();
+                }
                 Ok(Msg::Stop) => deadline = Some(Instant::now() + SHUTDOWN_GRACE),
                 // The unlock belongs to an account that is no longer connected.
                 Ok(Msg::Credentials)
                     if self.credentials != *self.shared.credentials.lock().unwrap() =>
                 {
-                    return;
+                    return 0;
                 }
                 Ok(Msg::Credentials) | Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return,
+                Err(RecvTimeoutError::Disconnected) => return self.count_undelivered(),
             }
         }
+        0
     }
 }

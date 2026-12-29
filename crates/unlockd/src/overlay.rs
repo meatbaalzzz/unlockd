@@ -12,7 +12,7 @@ use unlockd_types::Toast;
 
 use crate::log;
 use crate::paths::{is_executable, which};
-use crate::process::{spawn_detached, spawn_thread};
+use crate::process::{contain, spawn_detached, spawn_vital};
 use crate::server::{Conn, Hub, event_line};
 
 /// Exit status with which the overlay says the compositor has no layer shell.
@@ -78,7 +78,7 @@ impl Overlay {
             retry_at: None,
             unsupported: false,
         };
-        spawn_thread("overlay", move || s.run(&rx))?;
+        spawn_vital("overlay", move || s.run(&rx))?;
         Ok(Self(tx))
     }
 
@@ -164,7 +164,9 @@ impl Supervisor {
                     let _ = done.send(());
                     return;
                 }
-                Ok(m) => self.handle(m),
+                Ok(m) => {
+                    contain(|| self.handle(m));
+                }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
             }

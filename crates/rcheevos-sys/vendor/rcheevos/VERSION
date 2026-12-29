@@ -1,5 +1,13 @@
 rcheevos v12.5.0 (1433173220a7eaede6a9ed7a18e94117be1821e0)
 https://github.com/RetroAchievements/rcheevos
 
-Unmodified `src/`, `include/` and `LICENSE`. Left out: rc_libretro, the
-RAIntegration loader, `.natvis` files and the clang module map.
+`src/`, `include/` and `LICENSE`. Left out: rc_libretro, the RAIntegration
+loader, `.natvis` files and the clang module map.
+
+Changed, each place marked "Unlockd":
+- src/rhash/cdreader.c, cdreader_open_gdi_track: a .gdi file with a long sector
+  size, or without the requested track, wrote past `sector_size` and `mode`, and
+  a short last line was read past its end. Can be dropped once upstream bounds
+  them.
+
+Other defects of this version are avoided from shim/shim.c instead.

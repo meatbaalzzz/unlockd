@@ -321,8 +321,11 @@ fn the_account_is_kept_without_the_password() {
     assert_eq!(c.ok("daemon.status", json!({}))["account"], Value::Null);
     w.server.set_token(mock::TOKEN);
     c.login();
+    for old in ["credentials.json.bak", ".credentials.json.4242.tmp"] {
+        fs::copy(&file, w.path("data").join(old)).unwrap();
+    }
     c.ok("account.logout", json!({}));
-    assert!(!file.exists());
+    assert_eq!(fs::read_dir(w.path("data")).unwrap().count(), 0);
     w.stop();
     let log = w.read("log");
     for secret in [
@@ -613,6 +616,42 @@ fn a_slow_server_blocks_neither_other_clients_nor_shutdown() {
 }
 
 #[test]
+fn undelivered_unlocks_are_reported() {
+    let mut w = World::new("undelivered");
+    w.start();
+    let mut c = w.client();
+    c.ok("events.subscribe", json!({}));
+    c.login();
+    let mut port = w
+        .command(demo_port().to_str().unwrap())
+        .args(["--wait", "5", "--fps", "60", "--frames", "0"])
+        .spawn()
+        .unwrap();
+    c.event("session.updated", |s| s["state"] == "active");
+    w.server.set_online(false);
+    c.event("achievement.unlocked", |_| true);
+    let warnings = |w: &World| {
+        let status = w.client().ok("daemon.status", json!({}));
+        status["warnings"].to_string()
+    };
+    let text = "1 achievement has not reached RetroAchievements yet";
+    wait_for("the warning", || warnings(&w).contains(text));
+    port.kill().unwrap();
+    port.wait().unwrap();
+    // Still remembered after the game.
+    c.event("session.ended", |_| true);
+    assert!(warnings(&w).contains(text));
+    w.stop();
+    let line = "unlocks lost because they could not be delivered: 1";
+    assert!(w.read("log").contains(line), "{}", w.read("log"));
+
+    w.server.set_online(true);
+    w.start();
+    assert_eq!(warnings(&w), "[]");
+    assert!(w.server.unlocked().is_empty(), "never kept on disk");
+}
+
+#[test]
 fn quiver_games_are_imported_and_followed() {
     let mut w = World::new("quiver");
     let (rom, _) = w.known_rom();
@@ -741,7 +780,7 @@ fn damaged_files_are_kept_aside() {
     assert_eq!(g["support"], "unknown");
     let warnings = c.ok("daemon.status", json!({}))["warnings"].clone();
     assert_eq!(warnings.as_array().unwrap().len(), 3, "{warnings}");
-    for f in ["library.json", "credentials.json", "settings.json"] {
+    for f in ["library.json", "settings.json"] {
         let text = format!(
             "{f} was damaged, so Unlockd started a new one. The old file was kept as {f}.bak."
         );
@@ -750,18 +789,123 @@ fn damaged_files_are_kept_aside() {
             "{warnings}"
         );
     }
+    // A login may still hold a working token, so it is never set aside.
+    let text = json!("The saved login was damaged and was deleted. Log in again.");
+    assert!(warnings.as_array().unwrap().contains(&text), "{warnings}");
+    let kept = fs::read_dir(w.path("data")).unwrap();
+    let kept: Vec<_> = kept.map(|e| e.unwrap().file_name()).collect();
+    assert!(
+        !kept
+            .iter()
+            .any(|f| f.to_string_lossy().contains("credentials")),
+        "{kept:?}"
+    );
     let o = w.ctl(&["status"], "");
     assert!(String::from_utf8_lossy(&o.stdout).contains("Warning: library.json was damaged"));
     w.stop();
-    for f in [
-        "data/library.json",
-        "data/credentials.json",
-        "config/settings.json",
-    ] {
+    for f in ["data/library.json", "config/settings.json"] {
         assert_eq!(w.read(&format!("{f}.bak")), "{\"secret-text\": ");
         assert!(w.read("log").contains(&format!("{f} is damaged")), "{f}");
     }
     assert!(!w.read("log").contains("secret-text"));
+}
+
+/// Whether other programs of the same user are kept out of a process's memory.
+fn memory_is_private(pid: u32) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let mine = fs::metadata("/proc/self/mem").unwrap().uid();
+    // The kernel gives the files of a process that must not be dumped to root.
+    fs::metadata(format!("/proc/{pid}/mem")).unwrap().uid() != mine
+        && fs::File::open(format!("/proc/{pid}/mem")).is_err()
+}
+
+#[test]
+fn secrets_stay_out_of_core_dumps_but_games_can_dump() {
+    let mut w = World::new("cores");
+    let exe = w.script(
+        "home/game.sh",
+        "ulimit -S -c > core-limit.tmp; mv core-limit.tmp core-limit",
+    );
+    w.start();
+    let pid = w.daemon.as_ref().unwrap().id();
+    let limit = |pid: &str| {
+        let text = fs::read_to_string(format!("/proc/{pid}/limits")).unwrap();
+        let line = text.lines().find(|l| l.starts_with("Max core file size"));
+        let mut words = line.unwrap().split_whitespace().skip(4).map(String::from);
+        (words.next().unwrap(), words.next().unwrap())
+    };
+    let given = limit("self");
+    assert_eq!(limit(&pid.to_string()), ("0".into(), given.1));
+    if !rustix::process::geteuid().is_root() {
+        assert!(memory_is_private(pid));
+    }
+
+    let mut c = w.client();
+    let g = c.ok("library.add", json!({"name": "G", "executable": exe}));
+    c.ok("library.launch", json!({"id": g["id"]}));
+    wait_for("the game", || w.path("home/core-limit").exists());
+    let blocks = w.read("home/core-limit");
+    // Shells count in blocks, so only compare whether dumps are on.
+    assert_eq!(blocks.trim() == "0", given.0 == "0", "{blocks}");
+}
+
+#[test]
+fn a_change_that_cannot_be_saved_does_not_happen() {
+    if rustix::process::geteuid().is_root() {
+        return; // Permissions do not stop root.
+    }
+    let mut w = World::new("readonly");
+    let (rom, _) = w.known_rom();
+    w.start();
+    let mut c = w.client();
+    let g = c.ok("library.add", json!({"name": "One"}));
+    let before = c.ok("library.list", json!({}));
+    let mode = |m| fs::set_permissions(w.path("data"), fs::Permissions::from_mode(m)).unwrap();
+    mode(0o500);
+    let id = &g["id"];
+    assert_eq!(c.error("library.add", json!({"name": "Two"})), "io");
+    assert_eq!(c.error("library.remove", json!({"id": id})), "io");
+    assert_eq!(
+        c.error("library.link_rom", json!({"id": id, "path": rom})),
+        "io"
+    );
+    let p = json!({"username": "demo", "password": "demo"});
+    assert_eq!(c.error("account.login", p), "io");
+    assert_eq!(c.ok("library.list", json!({})), before);
+    assert_eq!(c.ok("daemon.status", json!({}))["account"], Value::Null);
+    mode(0o700);
+    c.ok("library.remove", json!({"id": id}));
+    assert_eq!(c.ok("library.list", json!({})), json!([]));
+}
+
+#[test]
+fn hostile_quiver_files_neither_block_nor_overflow() {
+    let mut w = World::new("hostile-quiver");
+    let quiver = w.path("home/share/com.quiverlauncher.app");
+    fs::create_dir_all(&quiver).unwrap();
+    let install = json!({"g": {"folder": "Demo Port", "playTime": 1e300, "lastPlayed": -1e300}});
+    fs::write(quiver.join("installs.json"), install.to_string()).unwrap();
+    let made = Command::new("mkfifo")
+        .arg(quiver.join("catalog.json"))
+        .status();
+    assert!(made.unwrap().success());
+    w.start();
+    let mut c = w.client();
+    let games = c.ok("quiver.import", json!({"ids": ["g"]}));
+    let imported = games[0]["play_time"].as_u64().unwrap();
+    c.ok("events.subscribe", json!({}));
+    for _ in 0..2 {
+        let mut port = w
+            .command(demo_port().to_str().unwrap())
+            .args(["--wait", "3", "--fps", "60", "--frames", "70"])
+            .spawn()
+            .unwrap();
+        c.event("session.ended", |_| true);
+        port.wait().unwrap();
+    }
+    let g = c.ok("library.list", json!({}))[0].clone();
+    assert_eq!(g["port_id"], "demo-port");
+    assert!(g["play_time"].as_u64().unwrap() > imported);
 }
 
 #[test]

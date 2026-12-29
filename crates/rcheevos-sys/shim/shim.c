@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 /* RC_CLIENT_ACHIEVEMENT_WARNING_ID, private to rc_client.c */
 #define FIRST_NOTICE_ID 101000001u
@@ -17,9 +18,16 @@ struct unl_client {
     rc_client_t *rc;
     unl_callbacks cb;
     void *ud;
+    uint32_t console_id;
+    char wrong_console[160]; /* why the set was turned down, or empty */
+    int award_refused;
 };
 
+enum kind { KIND_OTHER, KIND_SETS, KIND_AWARD };
+
 typedef struct reply_t {
+    unl_client *client;
+    enum kind kind;
     rc_client_server_callback_t callback;
     void *data;
 } reply_t;
@@ -50,12 +58,49 @@ static int classify(int result, int status)
     }
 }
 
+/* What went wrong, for people. Never the server's own words, which may be a piece of any page
+ * that answered in its place. Without an answer, `message` is what our side put there. */
+static const char *explain(int result, int status, const char *message)
+{
+    switch (result) {
+    case RC_NO_RESPONSE:
+        return message ? message : "The server did not answer";
+    case RC_INVALID_CREDENTIALS:
+        return "Wrong username or password";
+    case RC_EXPIRED_TOKEN:
+    case RC_LOGIN_REQUIRED:
+        return "The login has expired";
+    case RC_ACCESS_DENIED:
+        return "RetroAchievements denied access to this account";
+    case RC_NO_GAME_LOADED:
+    case RC_NOT_FOUND:
+        return "RetroAchievements does not know it";
+    default:
+        return status == 401 ? "The server rejected the login" : "The server sent an unexpected answer";
+    }
+}
+
+/* Clears everything rcheevos wrote to a buffer, before it is freed. */
+static void wipe(rc_buffer_t *buffer)
+{
+    rc_buffer_chunk_t *chunk;
+    for (chunk = &buffer->chunk; chunk; chunk = chunk->next) {
+        if (chunk->start)
+            explicit_bzero(chunk->start, (size_t)(chunk->end - chunk->start));
+    }
+}
+
 /* ---- client ---- */
 
 static uint32_t RC_CCONV read_memory(uint32_t address, uint8_t *buffer, uint32_t size, rc_client_t *rc)
 {
     unl_client *c = (unl_client *)rc_client_get_userdata(rc);
     return c->cb.read_memory(c->ud, address, buffer, size);
+}
+
+static int is_call(const rc_api_request_t *request, const char *call)
+{
+    return request->post_data && strncmp(request->post_data, call, strlen(call)) == 0;
 }
 
 static void RC_CCONV server_call(const rc_api_request_t *request, rc_client_server_callback_t callback,
@@ -68,6 +113,10 @@ static void RC_CCONV server_call(const rc_api_request_t *request, rc_client_serv
         callback(&response, data);
         return;
     }
+    reply->client = c;
+    reply->kind = is_call(request, "r=achievementsets&")    ? KIND_SETS
+                  : is_call(request, "r=awardachievement&") ? KIND_AWARD
+                                                            : KIND_OTHER;
     reply->callback = callback;
     reply->data = data;
     c->cb.request(c->ud, request->url, request->post_data, request->content_type, reply);
@@ -95,13 +144,10 @@ static void event(const rc_client_event_t *e, rc_client_t *rc)
         c->cb.event(c->ud, UNL_EVENT_COMPLETED, NULL, NULL);
         break;
     case RC_CLIENT_EVENT_SERVER_ERROR:
-        c->cb.event(c->ud, UNL_EVENT_SERVER_ERROR, NULL, e->server_error->error_message);
-        break;
-    case RC_CLIENT_EVENT_DISCONNECTED:
-        c->cb.event(c->ud, UNL_EVENT_DISCONNECTED, NULL, NULL);
-        break;
-    case RC_CLIENT_EVENT_RECONNECTED:
-        c->cb.event(c->ud, UNL_EVENT_RECONNECTED, NULL, NULL);
+        if (strcmp(e->server_error->api, "award_achievement") != 0)
+            break;
+        c->award_refused = 1;
+        c->cb.event(c->ud, UNL_EVENT_REFUSED, NULL, explain(e->server_error->result, 0, NULL));
         break;
     default:
         break;
@@ -112,14 +158,17 @@ static void RC_CCONV login_done(int result, const char *message, rc_client_t *rc
 {
     unl_client *c = (unl_client *)ud;
     (void)rc;
-    c->cb.done(c->ud, UNL_DONE_LOGIN, classify(result, 0), message);
+    c->cb.done(c->ud, UNL_DONE_LOGIN, classify(result, 0), explain(result, 0, message));
 }
 
 static void RC_CCONV load_done(int result, const char *message, rc_client_t *rc, void *ud)
 {
     unl_client *c = (unl_client *)ud;
     (void)rc;
-    c->cb.done(c->ud, UNL_DONE_LOAD, classify(result, 0), message);
+    if (c->wrong_console[0])
+        c->cb.done(c->ud, UNL_DONE_LOAD, UNL_WRONG_CONSOLE, c->wrong_console);
+    else
+        c->cb.done(c->ud, UNL_DONE_LOAD, classify(result, 0), explain(result, 0, message));
 }
 
 unl_client *unl_client_new(const char *host, const unl_callbacks *callbacks, void *ud)
@@ -158,20 +207,118 @@ void unl_client_login(unl_client *c, const char *username, const char *token)
     rc_client_begin_login_with_token(c->rc, username, token, login_done, c);
 }
 
-void unl_client_load(unl_client *c, const char *hash)
+void unl_client_load(unl_client *c, const char *hash, uint32_t console_id)
 {
+    c->console_id = console_id;
+    c->wrong_console[0] = '\0';
     rc_client_begin_load_game(c->rc, hash, load_done, c);
 }
 
-void unl_client_reply(void *opaque, int status, const char *body, size_t length)
+/* Consoles whose sets read the same addresses count as one. */
+static uint32_t memory_layout(uint32_t console_id)
+{
+    switch (console_id) {
+    /* One map in rcheevos. The older console only lacks the extra banks, and games for both
+     * are filed under either. */
+    case RC_CONSOLE_GAMEBOY_COLOR:
+        return RC_CONSOLE_GAMEBOY;
+    /* The disk system is an add-on that keeps the console's RAM in place, and rcheevos itself
+     * takes .fds files for NES ones. */
+    case RC_CONSOLE_FAMICOM_DISK_SYSTEM:
+        return RC_CONSOLE_NINTENDO;
+    /* rcheevos keeps these two aligned on purpose, and an .nds file can be for either. */
+    case RC_CONSOLE_NINTENDO_DSI:
+        return RC_CONSOLE_NINTENDO_DS;
+    default:
+        return console_id;
+    }
+}
+
+/* rcheevos 12.5.0 copies these strings without checking that the server sent them. */
+static int complete(const rc_api_fetch_game_sets_response_t *sets)
+{
+    uint32_t s, i;
+    if (!sets->title || !sets->image_url)
+        return 0;
+    for (s = 0; s < sets->num_sets; ++s) {
+        const rc_api_achievement_set_definition_t *set = &sets->sets[s];
+        if (!set->image_url || !set->image_name)
+            return 0;
+        for (i = 0; i < set->num_achievements; ++i) {
+            const rc_api_achievement_definition_t *a = &set->achievements[i];
+            if (!a->title || !a->description || !a->definition || !a->badge_name)
+                return 0;
+        }
+        for (i = 0; i < set->num_leaderboards; ++i) {
+            const rc_api_leaderboard_definition_t *l = &set->leaderboards[i];
+            if (!l->title || !l->description || !l->definition)
+                return 0;
+        }
+    }
+    return 1;
+}
+
+/* Returns the answer rcheevos gets instead of a set it should not load, or NULL.
+ *
+ * This happens before rcheevos sees the set because it opens the play session first and looks
+ * at the set afterwards. A game without any sets would then also make it use its load state
+ * after freeing it, if the session request failed. */
+static const char *turn_down(unl_client *c, const rc_api_server_response_t *response)
+{
+    static const char not_found[] = "{\"Success\":false,\"Error\":\"-\",\"Code\":\"not_found\"}";
+    static const char broken[] = "{\"Success\":false,\"Error\":\"-\"}";
+    rc_api_fetch_game_sets_response_t sets;
+    const char *instead = NULL;
+    if (rc_api_process_fetch_game_sets_server_response(&sets, response) == RC_OK && sets.response.succeeded &&
+        sets.id) {
+        if (memory_layout(sets.console_id) != memory_layout(c->console_id)) {
+            snprintf(c->wrong_console, sizeof(c->wrong_console),
+                     "This game's achievements are for %s, but the port says it is a %s game",
+                     rc_console_name(sets.console_id), rc_console_name(c->console_id));
+            instead = not_found;
+        } else if (!sets.num_sets) {
+            instead = not_found;
+        } else if (!complete(&sets)) {
+            instead = broken;
+        }
+    }
+    wipe(&sets.response.buffer);
+    rc_api_destroy_fetch_game_sets_response(&sets);
+    return instead;
+}
+
+static int awarded(const rc_api_server_response_t *response)
+{
+    rc_api_award_achievement_response_t award;
+    int ok = rc_api_process_award_achievement_server_response(&award, response) == RC_OK && award.response.succeeded;
+    rc_api_destroy_award_achievement_response(&award);
+    return ok;
+}
+
+int unl_client_reply(void *opaque, int status, const char *body, size_t length)
 {
     reply_t *reply = (reply_t *)opaque;
+    unl_client *c = reply->client;
     rc_api_server_response_t response;
+    int settled = 0;
     response.body = body;
     response.body_length = length;
     response.http_status_code = status;
+    if (reply->kind == KIND_SETS) {
+        const char *instead = turn_down(c, &response);
+        if (instead) {
+            response.body = instead;
+            response.body_length = strlen(instead);
+            response.http_status_code = 200;
+        }
+    } else if (reply->kind == KIND_AWARD) {
+        settled = awarded(&response);
+    }
+    c->award_refused = 0;
     reply->callback(&response, reply->data);
+    settled |= c->award_refused;
     free(reply);
+    return settled;
 }
 
 void unl_client_frame(unl_client *c) { rc_client_do_frame(c->rc); }
@@ -277,6 +424,7 @@ void unl_request_free(unl_request *r)
 {
     if (!r)
         return;
+    wipe(&r->rc.buffer);
     rc_api_destroy_request(&r->rc);
     free(r);
 }
@@ -296,7 +444,7 @@ static int outcome(int result, int status, const rc_api_response_t *response, ch
         return UNL_OK;
     if (result == RC_OK)
         result = RC_API_FAILURE;
-    snprintf(error, error_size, "%s", response->error_message ? response->error_message : rc_error_str(result));
+    snprintf(error, error_size, "%s", explain(result, status, response->error_message));
     return classify(result, status);
 }
 
@@ -317,6 +465,7 @@ int unl_parse_login(int status, const char *body, size_t length, void *ud,
         user.score_softcore = login.score_softcore;
         on_user(ud, &user);
     }
+    wipe(&login.response.buffer);
     rc_api_destroy_login_response(&login);
     return result;
 }
@@ -372,6 +521,7 @@ int unl_parse_game_sets(int status, const char *body, size_t length, void *ud,
             }
         }
     }
+    wipe(&sets.response.buffer);
     rc_api_destroy_fetch_game_sets_response(&sets);
     return result;
 }
@@ -394,6 +544,45 @@ int unl_parse_unlocks(int status, const char *body, size_t length, void *ud,
 
 /* ---- hashing ---- */
 
+/* rcheevos 12.5.0 never returns from two inputs: a playlist that leads to itself, and an .iso
+ * taken for a PC Engine CD, also when it comes from a playlist. Both open the file again at
+ * every level, so this is where they can be stopped. */
+static _Thread_local struct {
+    rc_hash_filereader_open_file_handler open;
+    uint32_t console_id;
+    int playlists;
+    const char *refused;
+} guard;
+
+static int has_extension(const char *path, const char *extension)
+{
+    const size_t n = strlen(path), e = strlen(extension);
+    return n >= e && strcasecmp(path + n - e, extension) == 0;
+}
+
+static void *RC_CCONV guarded_open(const char *path)
+{
+    if (has_extension(path, ".m3u") && guard.playlists++) {
+        guard.refused = "The playlist leads to another playlist";
+        return NULL;
+    }
+    if (guard.console_id == RC_CONSOLE_PC_ENGINE_CD && has_extension(path, ".iso")) {
+        guard.refused = "Use the .cue file of the disc";
+        return NULL;
+    }
+    return guard.open(path);
+}
+
+/* `console_id` is 0 when unknown. */
+static void start_guard(rc_hash_iterator_t *it, uint32_t console_id)
+{
+    guard.open = it->callbacks.filereader.open;
+    guard.console_id = console_id;
+    guard.playlists = 0;
+    guard.refused = NULL;
+    it->callbacks.filereader.open = guarded_open;
+}
+
 typedef struct hash_error {
     char *text;
     size_t size;
@@ -413,10 +602,13 @@ int unl_hash_file(uint32_t console_id, const char *path, char hash[33], char *er
     e.text = error;
     e.size = error_size;
     rc_hash_initialize_iterator(&it, path, NULL, 0);
+    start_guard(&it, console_id);
     it.userdata = &e;
     it.callbacks.error_message = on_hash_error;
     ok = rc_hash_generate(hash, console_id, &it);
     rc_hash_destroy_iterator(&it);
+    if (!ok && guard.refused)
+        snprintf(error, error_size, "%s", guard.refused);
     return ok;
 }
 
@@ -436,6 +628,7 @@ uint32_t unl_guess_console(const char *path)
     int unknown = 0, hashed;
     char hash[33];
     rc_hash_initialize_iterator(&it, path, NULL, 0);
+    start_guard(&it, 0);
     it.userdata = &unknown;
     it.callbacks.error_message = on_guess_error;
     /* The candidates are filled in by the first iteration. */

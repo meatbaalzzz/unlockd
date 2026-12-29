@@ -15,6 +15,18 @@ fn spanish(language: Language) -> bool {
     }
 }
 
+/// For `daemon.status`, whose warnings are in English.
+pub fn undelivered(count: u32) -> String {
+    let (subject, them) = match count {
+        1 => ("1 achievement has".into(), "it is"),
+        _ => (format!("{count} achievements have"), "they are"),
+    };
+    format!(
+        "{subject} not reached RetroAchievements yet. Keep Unlockd running until {them} \
+         delivered, or the progress is lost."
+    )
+}
+
 pub fn connected(language: Language, ra: &RaGame, unlocked: u32, total: u32) -> Toast {
     Toast {
         kind: ToastKind::Connected,

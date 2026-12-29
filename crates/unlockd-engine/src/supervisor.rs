@@ -3,19 +3,20 @@
 //! The thread sleeps in `poll` without a timeout, so an engine with no ports never wakes up.
 
 use std::fs::{DirBuilder, File, OpenOptions};
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::channel;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use crate::Shared;
 use crate::port::{OpenError, PortFile, lock_held};
 use crate::session::{Msg, Session};
+use crate::{Room, Shared};
 
 /// Nobody runs this many games. A broken program that spams files should not get a thread
 /// for each.
@@ -27,8 +28,16 @@ const ABANDONED_AFTER: Duration = Duration::from_secs(60);
 pub struct Supervisor {
     shared: Arc<Shared>,
     watch: File,
-    stop: File,
     threads: Vec<JoinHandle<()>>,
+    /// Ports are waiting for a session to end.
+    full: bool,
+}
+
+macro_rules! log {
+    ($($arg:tt)*) => {{
+        // Not eprintln!, which panics when stderr is closed.
+        let _ = writeln!(io::stderr(), $($arg)*);
+    }};
 }
 
 fn owned_file(fd: libc::c_int) -> io::Result<File> {
@@ -73,12 +82,12 @@ fn session_id<'a>(name: &'a str, extension: &str) -> Option<&'a str> {
 }
 
 impl Supervisor {
-    pub fn new(shared: Arc<Shared>, stop: File) -> io::Result<Supervisor> {
+    pub fn new(shared: Arc<Shared>) -> io::Result<Supervisor> {
         Ok(Supervisor {
             watch: watch(&shared.ports_dir)?,
             shared,
-            stop,
             threads: Vec::new(),
+            full: false,
         })
     }
 
@@ -86,11 +95,12 @@ impl Supervisor {
         self.scan();
         let mut watching = true;
         loop {
-            let mut fds = [self.stop.as_raw_fd(), self.watch.as_raw_fd()].map(|fd| libc::pollfd {
-                fd,
-                events: libc::POLLIN,
-                revents: 0,
-            });
+            let mut fds =
+                [self.shared.wake.as_raw_fd(), self.watch.as_raw_fd()].map(|fd| libc::pollfd {
+                    fd,
+                    events: libc::POLLIN,
+                    revents: 0,
+                });
             let count = if watching { 2 } else { 1 };
             let ready = unsafe { libc::poll(fds.as_mut_ptr(), count, -1) };
             if ready < 0 {
@@ -100,7 +110,13 @@ impl Supervisor {
                 break;
             }
             if fds[0].revents != 0 {
-                break;
+                let _ = (&self.shared.wake).read(&mut [0; 8]);
+                if self.shared.stopping.load(Ordering::Relaxed) {
+                    break;
+                }
+                if std::mem::take(&mut self.full) {
+                    self.scan();
+                }
             }
             if self.read_events() {
                 // The directory was replaced or events were lost.
@@ -110,7 +126,7 @@ impl Supervisor {
                         self.scan();
                     }
                     Err(e) => {
-                        eprintln!("unlockd: cannot watch the ports directory: {e}");
+                        log!("unlockd: cannot watch the ports directory: {e}");
                         watching = false;
                     }
                 }
@@ -173,6 +189,14 @@ impl Supervisor {
             return;
         };
         self.threads.retain(|t| !t.is_finished());
+        match self.shared.room(id, MAX_SESSIONS) {
+            Room::Free => {}
+            Room::Taken => return,
+            Room::Full => {
+                self.full = true;
+                return;
+            }
+        }
         let path = self.shared.ports_dir.join(name);
         let port = match PortFile::open(&path) {
             Ok(port) => port,
@@ -181,13 +205,13 @@ impl Supervisor {
                 return;
             }
             Err(OpenError::Malformed(reason)) => {
-                eprintln!("unlockd: ignoring {name}: {reason}");
+                log!("unlockd: ignoring {name}: {reason}");
                 return;
             }
             // Usually a port that opened and closed before we got here.
             Err(OpenError::Io(e)) if e.kind() == io::ErrorKind::NotFound => return,
             Err(OpenError::Io(e)) => {
-                eprintln!("unlockd: cannot open {name}: {e}");
+                log!("unlockd: cannot open {name}: {e}");
                 return;
             }
         };
@@ -200,12 +224,8 @@ impl Supervisor {
             rx,
             tx.clone(),
         );
-        if self
-            .shared
-            .register(id, tx, session.info().clone(), MAX_SESSIONS)
-        {
-            self.threads.push(std::thread::spawn(move || session.run()));
-        }
+        self.shared.register(tx, session.info().clone());
+        self.threads.push(std::thread::spawn(move || session.run()));
     }
 }
 

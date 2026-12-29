@@ -1,24 +1,29 @@
 //! The account, library and settings methods.
 
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::time::Instant;
-use std::{fs, io};
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::Value;
 use unlockd_engine::{Engine, EngineError};
 use unlockd_types::{
-    Account, AchievementSet, Game, Kind, RaGame, Runner, Settings, Source, Status, Toast,
+    Account, AchievementSet, Game, Kind, RaGame, Runner, ServerState, Settings, Source, Status,
+    Toast,
 };
+use zeroize::Zeroizing;
 
 use super::{App, SavedLogin, State, no_such_game, now_ms, params, to_value};
 use crate::error::{ApiError, ApiResult, Code};
-use crate::library::{StoredGame, unverified};
+use crate::library::{Library, StoredGame, unverified};
 use crate::paths::is_executable;
 use crate::process::{lock, spawn_detached};
 use crate::{VERSION, consoles, log, store, text};
+
+/// How long an unlock may normally take to reach the server.
+const DELIVERY_TIME: Duration = Duration::from_secs(10);
 
 impl App {
     pub(super) fn engine(&self) -> ApiResult<Arc<Engine>> {
@@ -28,13 +33,21 @@ impl App {
     }
 
     pub(super) fn status(&self) -> Status {
+        let undelivered = self.engine().map_or(0, |e| e.pending_unlocks());
+        let mut warnings = self.warnings.clone();
         let st = lock(&self.state);
+        // Any unlock takes a moment to deliver; only speak up when something is wrong.
+        let stuck = st.server == ServerState::Offline
+            || st.last_unlock.is_some_and(|t| t.elapsed() > DELIVERY_TIME);
+        if undelivered > 0 && stuck {
+            warnings.push(text::undelivered(undelivered));
+        }
         Status {
             version: VERSION.into(),
             account: st.login.as_ref().map(|l| l.account.clone()),
             sessions: st.sessions.values().map(|s| st.session(s)).collect(),
             server: st.server,
-            warnings: self.warnings.clone(),
+            warnings,
         }
     }
 
@@ -51,8 +64,12 @@ impl App {
             token: credentials.token.clone(),
             account: account.clone(),
         };
-        store::save(&self.paths.credentials(), &login, 0o600)?;
-        lock(&self.state).login = Some(login);
+        {
+            // Together, or points earned right now could write the old login back.
+            let mut st = lock(&self.state);
+            store::save(&self.paths.credentials(), &login, 0o600)?;
+            st.login = Some(login);
+        }
         engine.set_credentials(Some(credentials));
         self.hub.emit("account.changed", &account);
         self.check_roms();
@@ -67,11 +84,13 @@ impl App {
     }
 
     fn forget_login(&self, engine: &Engine) -> io::Result<()> {
-        match fs::remove_file(self.paths.credentials()) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
-        if lock(&self.state).login.take().is_some() {
+        let known = {
+            // Together, or points earned right now could write the file back.
+            let mut st = lock(&self.state);
+            store::remove_secret(&self.paths.credentials())?;
+            st.login.take().is_some()
+        };
+        if known {
             engine.set_credentials(None);
             self.hub.emit("account.changed", &Value::Null);
         }
@@ -111,15 +130,24 @@ impl App {
         }
     }
 
-    /// Saves the library and tells everyone.
-    pub(super) fn library_changed(&self, st: &State) -> ApiResult<()> {
+    /// Makes a change the user asked for. If it cannot be saved it does not happen at all.
+    pub(super) fn change_library<T>(
+        &self,
+        st: &mut State,
+        change: impl FnOnce(&mut Library) -> ApiResult<T>,
+    ) -> ApiResult<T> {
+        let mut new = st.library.clone();
+        let result = change(&mut new)?;
+        store::save(&self.paths.library(), &new, 0o644)?;
+        st.library = new;
         self.hub.emit("library.changed", &st.games());
-        store::save(&self.paths.library(), &st.library, 0o644)?;
-        Ok(())
+        Ok(result)
     }
 
-    pub(super) fn library_changed_quietly(&self, st: &State) {
-        if let Err(e) = self.library_changed(st) {
+    /// Announces and saves something the daemon learned, which stays true if saving fails.
+    pub(super) fn library_changed(&self, st: &State) {
+        self.hub.emit("library.changed", &st.games());
+        if let Err(e) = store::save(&self.paths.library(), &st.library, 0o644) {
             log!("warning: cannot save the library: {e}");
         }
     }
@@ -157,8 +185,10 @@ impl App {
         }
         let mut st = lock(&self.state);
         let id = game.id.clone();
-        st.library.games.push(game);
-        self.library_changed(&st)?;
+        self.change_library(&mut st, |library| {
+            library.games.push(game);
+            Ok(())
+        })?;
         st.game(&id)
     }
 
@@ -170,17 +200,20 @@ impl App {
         };
         let checked = self.check_rom(console, unverified(&p.path));
         let mut st = lock(&self.state);
-        let game = st.library.get_mut(&p.id).ok_or_else(no_such_game)?;
-        game.ra = None;
-        checked.apply(game);
-        self.library_changed(&st)?;
+        self.change_library(&mut st, |library| {
+            let game = library.get_mut(&p.id).ok_or_else(no_such_game)?;
+            game.ra = None;
+            checked.apply(game);
+            Ok(())
+        })?;
         st.game(&p.id)
     }
 
     pub(super) fn remove(&self, id: &str) -> ApiResult<()> {
         let mut st = lock(&self.state);
-        st.library.remove(id).ok_or_else(no_such_game)?;
-        self.library_changed(&st)
+        self.change_library(&mut st, |library| {
+            library.remove(id).map(drop).ok_or_else(no_such_game)
+        })
     }
 
     pub(super) fn launch(&self, id: &str) -> ApiResult<()> {
@@ -216,7 +249,7 @@ impl App {
         let mut st = lock(&self.state);
         if let Some(g) = st.library.get_mut(id) {
             g.last_played = Some(now_ms());
-            self.library_changed_quietly(&st);
+            self.library_changed(&st);
         }
         Ok(())
     }
@@ -231,8 +264,8 @@ impl App {
             return;
         }
         if let Some(g) = st.library.get_mut(id) {
-            g.play_time += seconds;
-            self.library_changed_quietly(&st);
+            g.play_time = g.play_time.saturating_add(seconds);
+            self.library_changed(&st);
         }
     }
 
@@ -254,7 +287,7 @@ impl App {
                 let mut st = lock(&self.state);
                 if let Some(g) = st.library.get_mut(id) {
                     checked.apply(g);
-                    self.library_changed_quietly(&st);
+                    self.library_changed(&st);
                 }
                 result?.ok_or_else(|| {
                     ApiError::not_found("RetroAchievements does not know this ROM")
@@ -277,7 +310,7 @@ impl App {
             && g.ra.as_ref() != Some(ra)
         {
             g.ra = Some(ra.clone());
-            self.library_changed_quietly(st);
+            self.library_changed(st);
         }
     }
 
@@ -320,10 +353,26 @@ impl App {
     }
 }
 
-#[derive(Deserialize)]
+/// The password is erased from memory when this is dropped.
 pub(super) struct LoginParams {
     username: String,
-    password: String,
+    password: Zeroizing<String>,
+}
+
+impl LoginParams {
+    pub(super) fn new(mut p: Value) -> ApiResult<Self> {
+        // Taken out before anything can fail and drop it as an ordinary string.
+        let password = match p.get_mut("password").map(Value::take) {
+            Some(Value::String(s)) => Zeroizing::new(s),
+            _ => return Err(ApiError::bad_request("enter a username and a password")),
+        };
+        #[derive(Deserialize)]
+        struct Rest {
+            username: String,
+        }
+        let username = params::<Rest>(p)?.username;
+        Ok(Self { username, password })
+    }
 }
 
 #[derive(Deserialize)]

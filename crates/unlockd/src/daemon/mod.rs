@@ -21,11 +21,12 @@ use serde_json::{Value, json};
 use unlockd_engine::{Credentials, Engine, EngineConfig, SessionInfo};
 use unlockd_types::{Account, Game, ServerState, Session, Settings};
 
+use self::requests::LoginParams;
 use crate::error::{ApiError, ApiResult, Code};
 use crate::library::{Library, StoredGame};
 use crate::overlay::{self, Overlay};
 use crate::paths::{Paths, private_dir};
-use crate::process::{lock, spawn_thread};
+use crate::process::{contain, lock, spawn_thread, spawn_vital};
 use crate::server::{Conn, Handler, Hub, bind, serve};
 use crate::watch::Watcher;
 use crate::{VERSION, autostart, log, store};
@@ -67,6 +68,7 @@ struct State {
     sessions: BTreeMap<String, LiveSession>,
     /// When a game last had a session, to avoid timing it twice.
     last_session: HashMap<String, Instant>,
+    last_unlock: Option<Instant>,
     /// Games of closed sessions: an unlock may be confirmed after the port has gone.
     ended: HashMap<String, String>,
 }
@@ -152,10 +154,11 @@ pub fn run() -> io::Result<()> {
     settings.overlay.clamp();
     let state = State {
         library: store::load(&paths.library(), &mut warnings)?.unwrap_or_default(),
-        login: store::load(&paths.credentials(), &mut warnings)?,
+        login: store::load_secret(&paths.credentials(), &mut warnings)?,
         server: ServerState::Unknown,
         sessions: BTreeMap::new(),
         last_session: HashMap::new(),
+        last_unlock: None,
         ended: HashMap::new(),
         settings,
     };
@@ -190,7 +193,10 @@ pub fn run() -> io::Result<()> {
                 .filter(|h| !h.is_empty()),
             user_agent: format!("Unlockd/{VERSION}"),
             credentials,
-            resolve_rom: Arc::new(move |port| resolver.upgrade()?.hash_for_port(port)),
+            resolve_rom: Arc::new(move |port| {
+                let app = resolver.upgrade()?;
+                contain(|| app.hash_for_port(port)).flatten()
+            }),
         },
         events_tx,
     )
@@ -199,7 +205,7 @@ pub fn run() -> io::Result<()> {
 
     let (done_tx, done_rx) = sync_channel::<()>(1);
     let a = app.clone();
-    spawn_thread("events", move || {
+    spawn_vital("events", move || {
         a.run_events(&events_rx);
         drop(done_tx);
     })?;
@@ -216,14 +222,14 @@ pub fn run() -> io::Result<()> {
 
     let listener = bind(&app.paths.socket())?;
     let (hub, handler) = (app.hub.clone(), app.clone());
-    spawn_thread("accept", move || serve(&listener, &hub, &handler))?;
+    spawn_vital("accept", move || serve(&listener, &hub, &handler))?;
     log!("unlockd {VERSION} is ready");
 
     let a = app.clone();
     spawn_thread("startup", move || {
-        a.refresh_account();
-        a.sync_quiver();
-        a.watch_quiver();
+        contain(|| a.refresh_account());
+        contain(|| a.sync_quiver());
+        contain(|| a.watch_quiver());
         a.check_roms();
     })?;
 
@@ -280,7 +286,7 @@ impl Handler for App {
                 self.quit.close();
                 Ok(Value::Null)
             }
-            "account.login" => to_value(self.login(params(p)?)?),
+            "account.login" => to_value(self.login(LoginParams::new(p)?)?),
             "account.logout" => self.logout().map(|()| Value::Null),
             "library.list" => to_value(lock(&self.state).games()),
             "library.add" => to_value(self.add(params(p)?)?),

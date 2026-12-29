@@ -12,7 +12,7 @@ use rustix::fs::inotify;
 use rustix::io::Errno;
 
 use crate::log;
-use crate::process::{lock, spawn_thread};
+use crate::process::{contain, lock, spawn_vital};
 use crate::quiver;
 
 /// Quiver writes several files in a row, some more than once.
@@ -30,7 +30,7 @@ impl Watcher {
         let wake = Arc::new(eventfd(0, EventfdFlags::CLOEXEC | EventfdFlags::NONBLOCK)?);
         let events = inotify::init(inotify::CreateFlags::CLOEXEC | inotify::CreateFlags::NONBLOCK)?;
         let (t, w) = (target.clone(), wake.clone());
-        spawn_thread("quiver", move || {
+        spawn_vital("quiver", move || {
             if let Err(e) = run(&events, &w, &t, &changed) {
                 log!("warning: no longer watching Quiver: {e}");
             }
@@ -106,7 +106,7 @@ fn run(
         }
         if due.is_some_and(|t| t <= Instant::now()) {
             due = None;
-            changed();
+            contain(changed);
         }
     }
 }

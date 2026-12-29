@@ -4,8 +4,8 @@
 //! do nothing but record what happened in [`Shared`], and the owner drains that afterwards
 //! with [`Client::take`]. No callback re-enters rcheevos.
 
-use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,10 +23,57 @@ pub struct Request {
     pub content_type: String,
 }
 
-/// What the server answered. `status` 0 means nothing arrived and `body` says why.
+/// Requests carry a password or a token.
+impl Drop for Request {
+    fn drop(&mut self) {
+        wipe(&mut std::mem::take(&mut self.body).into_bytes());
+    }
+}
+
+/// What the server answered. Status 0 means nothing useful arrived and the body says why.
 pub struct Response {
     pub status: u16,
-    pub body: Vec<u8>,
+    /// Ends in an extra 0, which rcheevos looks for.
+    body: Vec<u8>,
+}
+
+impl Response {
+    /// Room for one more byte in `body` saves a copy.
+    pub fn new(status: u16, mut body: Vec<u8>) -> Response {
+        if body.len() == body.capacity() {
+            let mut larger = Vec::with_capacity(body.len() + 1);
+            larger.extend_from_slice(&body);
+            wipe(&mut body);
+            body = larger;
+        }
+        body.push(0);
+        Response { status, body }
+    }
+
+    pub fn is_json(&self) -> bool {
+        self.body.starts_with(b"{")
+    }
+
+    /// The arguments the shim takes.
+    fn parts(&self) -> (c_int, *const c_char, usize) {
+        let status = match self.status {
+            0 => sys::UNL_STATUS_NO_RESPONSE,
+            s => c_int::from(s),
+        };
+        (status, self.body.as_ptr().cast(), self.body.len() - 1)
+    }
+}
+
+/// Answers carry tokens and achievement logic.
+impl Drop for Response {
+    fn drop(&mut self) {
+        wipe(&mut self.body);
+    }
+}
+
+/// Clears memory that is about to be freed.
+fn wipe(bytes: &mut [u8]) {
+    unsafe { libc::explicit_bzero(bytes.as_mut_ptr().cast(), bytes.len()) };
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,8 +82,10 @@ pub enum Failure {
     Auth,
     NotFound,
     Server,
+    WrongConsole,
 }
 
+/// The text is always ours, never the server's.
 pub type Outcome = Result<(), (Failure, String)>;
 
 pub enum Output {
@@ -53,7 +102,8 @@ pub enum Output {
 
 struct Pending {
     reply: *mut c_void,
-    award: bool,
+    /// The achievement, if this request reports an unlock.
+    award: Option<u32>,
 }
 
 #[derive(Default)]
@@ -61,8 +111,8 @@ struct Shared {
     memory: RefCell<Snapshot>,
     output: RefCell<Vec<Output>>,
     pending: RefCell<HashMap<u64, Pending>>,
-    /// rcheevos is waiting to retry an unlock.
-    retrying: Cell<bool>,
+    /// Unlocks the server has neither confirmed nor refused.
+    undelivered: RefCell<HashSet<u32>>,
 }
 
 pub struct Client {
@@ -89,11 +139,34 @@ fn c_string(s: &str) -> CString {
     CString::new(s.replace('\0', "")).unwrap_or_default()
 }
 
+/// A password or token on its way to C.
+struct Secret(CString);
+
+impl Secret {
+    fn new(s: &str) -> Secret {
+        // Allocated once at its final size, so that no copy is left behind.
+        let mut bytes = Vec::with_capacity(s.len() + 1);
+        bytes.extend(s.bytes().take_while(|b| *b != 0));
+        Secret(CString::new(bytes).unwrap_or_default())
+    }
+
+    fn as_ptr(&self) -> *const c_char {
+        self.0.as_ptr()
+    }
+}
+
+impl Drop for Secret {
+    fn drop(&mut self) {
+        wipe(&mut std::mem::take(&mut self.0).into_bytes());
+    }
+}
+
 fn failure(code: c_int) -> Failure {
     match code {
         sys::UNL_NETWORK => Failure::Network,
         sys::UNL_AUTH => Failure::Auth,
         sys::UNL_NOT_FOUND => Failure::NotFound,
+        sys::UNL_WRONG_CONSOLE => Failure::WrongConsole,
         _ => Failure::Server,
     }
 }
@@ -140,13 +213,14 @@ extern "C" fn on_request(
         body: text(body),
         content_type: text(content_type),
     };
-    shared.pending.borrow_mut().insert(
-        request.id,
-        Pending {
-            reply,
-            award: request.body.starts_with("r=awardachievement&"),
-        },
-    );
+    let award = request
+        .body
+        .strip_prefix("r=awardachievement&")
+        .and_then(|p| p.split('&').find_map(|p| p.strip_prefix("a=")))
+        .and_then(|id| id.parse().ok());
+    shared.undelivered.borrow_mut().extend(award);
+    let pending = Pending { reply, award };
+    shared.pending.borrow_mut().insert(request.id, pending);
     shared.output.borrow_mut().push(Output::Request(request));
 }
 
@@ -168,9 +242,7 @@ extern "C" fn on_event(
             }
         }
         sys::UNL_EVENT_COMPLETED => Output::Completed,
-        sys::UNL_EVENT_SERVER_ERROR => Output::Refused(text(message)),
-        sys::UNL_EVENT_DISCONNECTED => return shared.retrying.set(true),
-        sys::UNL_EVENT_RECONNECTED => return shared.retrying.set(false),
+        sys::UNL_EVENT_REFUSED => Output::Refused(text(message)),
         _ => return,
     };
     shared.output.borrow_mut().push(output);
@@ -220,12 +292,12 @@ impl Client {
     }
 
     pub fn login(&mut self, c: &Credentials) {
-        let (user, token) = (c_string(&c.username), c_string(&c.token));
+        let (user, token) = (c_string(&c.username), Secret::new(&c.token));
         unsafe { sys::unl_client_login(self.raw, user.as_ptr(), token.as_ptr()) };
     }
 
-    pub fn load(&mut self, hash: &str) {
-        unsafe { sys::unl_client_load(self.raw, c_string(hash).as_ptr()) };
+    pub fn load(&mut self, hash: &str, console_id: u32) {
+        unsafe { sys::unl_client_load(self.raw, c_string(hash).as_ptr(), console_id) };
     }
 
     /// Makes `snapshot` the memory rcheevos sees and hands back the previous one.
@@ -247,22 +319,17 @@ impl Client {
 
     /// Delivers an answer. Answers to another client's requests are ignored.
     pub fn respond(&mut self, id: u64, response: &Response) {
-        let status = match response.status {
-            0 => sys::UNL_STATUS_NO_RESPONSE,
-            s => c_int::from(s),
-        };
-        self.reply(id, status, &response.body);
+        let (status, body, length) = response.parts();
+        self.reply(id, status, body, length);
     }
 
-    fn reply(&mut self, id: u64, status: c_int, body: &[u8]) {
+    fn reply(&mut self, id: u64, status: c_int, body: *const c_char, length: usize) {
         let Some(pending) = self.shared.pending.borrow_mut().remove(&id) else {
             return;
         };
-        // rcheevos reads one byte past the length to look for a terminator.
-        let mut body = body.to_vec();
-        body.push(0);
-        unsafe {
-            sys::unl_client_reply(pending.reply, status, body.as_ptr().cast(), body.len() - 1);
+        let settled = unsafe { sys::unl_client_reply(pending.reply, status, body, length) } != 0;
+        if let (true, Some(id)) = (settled, pending.award) {
+            self.shared.undelivered.borrow_mut().remove(&id);
         }
     }
 
@@ -272,12 +339,16 @@ impl Client {
 
     /// Unlock requests waiting for an answer right now.
     pub fn awards_in_flight(&self) -> bool {
-        self.shared.pending.borrow().values().any(|p| p.award)
+        self.shared
+            .pending
+            .borrow()
+            .values()
+            .any(|p| p.award.is_some())
     }
 
-    /// Unlocks the server has not confirmed, including those waiting for a retry.
-    pub fn awards_unconfirmed(&self) -> bool {
-        self.shared.retrying.get() || self.awards_in_flight()
+    /// Unlocks the server does not have yet, including those waiting for a retry.
+    pub fn undelivered(&self) -> u32 {
+        self.shared.undelivered.borrow().len() as u32
     }
 
     pub fn summary(&self) -> Summary {
@@ -314,7 +385,13 @@ impl Drop for Client {
         loop {
             let next = self.shared.pending.borrow().keys().next().copied();
             let Some(id) = next else { break };
-            self.reply(id, sys::UNL_STATUS_CANCELLED, b"Cancelled");
+            let why = c"Cancelled";
+            self.reply(
+                id,
+                sys::UNL_STATUS_CANCELLED,
+                why.as_ptr(),
+                why.count_bytes(),
+            );
         }
         unsafe { sys::unl_client_free(self.raw) };
     }
@@ -352,8 +429,8 @@ pub fn login_request(
     token: Option<&str>,
 ) -> Result<Request, EngineError> {
     let (host, username) = (c_string(host), c_string(username));
-    let (password, token) = (password.map(c_string), token.map(c_string));
-    let ptr = |s: &Option<CString>| s.as_ref().map_or(std::ptr::null(), |s| s.as_ptr());
+    let (password, token) = (password.map(Secret::new), token.map(Secret::new));
+    let ptr = |s: &Option<Secret>| s.as_ref().map_or(std::ptr::null(), |s| s.as_ptr());
     build(unsafe {
         sys::unl_request_login(
             host.as_ptr(),
@@ -374,14 +451,14 @@ pub fn game_sets_request(
     c: &Credentials,
     game_id: u32,
 ) -> Result<Request, EngineError> {
-    let (host, user, token) = (c_string(host), c_string(&c.username), c_string(&c.token));
+    let (host, user, token) = (c_string(host), c_string(&c.username), Secret::new(&c.token));
     build(unsafe {
         sys::unl_request_game_sets(host.as_ptr(), user.as_ptr(), token.as_ptr(), game_id)
     })
 }
 
 pub fn unlocks_request(host: &str, c: &Credentials, game_id: u32) -> Result<Request, EngineError> {
-    let (host, user, token) = (c_string(host), c_string(&c.username), c_string(&c.token));
+    let (host, user, token) = (c_string(host), c_string(&c.username), Secret::new(&c.token));
     build(unsafe {
         sys::unl_request_unlocks(host.as_ptr(), user.as_ptr(), token.as_ptr(), game_id)
     })
@@ -401,20 +478,9 @@ fn parse(
     response: &Response,
     run: impl FnOnce(c_int, *const c_char, usize, *mut c_char, usize) -> c_int,
 ) -> Result<(), EngineError> {
-    let status = match response.status {
-        0 => sys::UNL_STATUS_NO_RESPONSE,
-        s => c_int::from(s),
-    };
-    let mut body = response.body.clone();
-    body.push(0);
+    let (status, body, length) = response.parts();
     let mut error = [0 as c_char; 256];
-    let code = run(
-        status,
-        body.as_ptr().cast(),
-        body.len() - 1,
-        error.as_mut_ptr(),
-        error.len(),
-    );
+    let code = run(status, body, length, error.as_mut_ptr(), error.len());
     if code == sys::UNL_OK {
         return Ok(());
     }
@@ -422,7 +488,7 @@ fn parse(
     Err(match failure(code) {
         Failure::Auth => EngineError::AuthFailed(message),
         Failure::NotFound => EngineError::NotFound(message),
-        Failure::Network | Failure::Server => EngineError::Network(message),
+        Failure::Network | Failure::Server | Failure::WrongConsole => EngineError::Network(message),
     })
 }
 
@@ -559,7 +625,7 @@ mod tests {
             token: "t".into(),
         });
         assert!(matches!(c.take()[..], [Output::Request(_)]));
-        c.load("0123456789abcdef0123456789abcdef");
+        c.load("0123456789abcdef0123456789abcdef", 3);
         drop(c);
     }
 

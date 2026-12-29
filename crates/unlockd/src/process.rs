@@ -3,11 +3,79 @@
 use std::env;
 use std::io;
 use std::os::unix::process::CommandExt;
+use std::panic::{AssertUnwindSafe, catch_unwind, set_hook};
 use std::process::{Command, ExitStatus, Stdio};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
+use std::time::Duration;
+
+use rustix::process::{
+    DumpableBehavior, Resource, Rlimit, Signal, getpid, getrlimit, kill_process,
+    set_dumpable_behavior, setrlimit,
+};
 
 use crate::log;
+
+/// The core size limit this process was given, for the programs it starts.
+static CORE_LIMIT: OnceLock<Rlimit> = OnceLock::new();
+
+/// Keeps passwords, tokens and achievement logic out of core dumps and away from other
+/// programs of the user, and out of panic messages. Call it before anything else.
+pub fn harden() -> io::Result<()> {
+    // Also covers crash handlers behind a pipe, which ignore the size limit.
+    set_dumpable_behavior(DumpableBehavior::NotDumpable)?;
+    let given = getrlimit(Resource::Core);
+    let _ = CORE_LIMIT.set(given);
+    let none = Rlimit {
+        current: Some(0),
+        // Lowering the maximum could not be undone for the programs we start.
+        maximum: given.maximum,
+    };
+    setrlimit(Resource::Core, none)?;
+    set_hook(Box::new(|info| {
+        // The message itself may quote data.
+        match info.location() {
+            Some(l) => log!("error: internal failure at {}:{}", l.file(), l.line()),
+            None => log!("error: internal failure"),
+        }
+    }));
+    Ok(())
+}
+
+/// Runs one unit of work whose failure must not stop the work after it. The panic hook has
+/// already logged the reason when this returns `None`.
+pub fn contain<T>(f: impl FnOnce() -> T) -> Option<T> {
+    catch_unwind(AssertUnwindSafe(f)).ok()
+}
+
+static FAILED: AtomicBool = AtomicBool::new(false);
+
+/// Whether the daemon is stopping because a vital thread ended by a panic.
+pub fn has_failed() -> bool {
+    FAILED.load(Ordering::Acquire)
+}
+
+/// Like [`spawn_thread`], for threads the daemon is useless without. If one panics the
+/// daemon stops with an error, so that systemd starts a healthy one.
+pub fn spawn_vital(name: &'static str, f: impl FnOnce() + Send + 'static) -> io::Result<()> {
+    spawn_thread(name, move || {
+        run_vital(f, || {
+            log!("error: the {name} thread failed; stopping");
+            FAILED.store(true, Ordering::Release);
+            let _ = kill_process(getpid(), Signal::TERM);
+            // In case the orderly way out is what broke.
+            thread::sleep(Duration::from_secs(15));
+            std::process::exit(1);
+        });
+    })
+}
+
+fn run_vital(f: impl FnOnce(), failed: impl FnOnce()) {
+    if contain(f).is_none() {
+        failed();
+    }
+}
 
 /// A panic in one client's thread must not take the daemon down with it.
 pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -28,6 +96,12 @@ pub fn spawn_detached(
     cmd: &mut Command,
     on_exit: impl FnOnce(Option<ExitStatus>) + Send + 'static,
 ) -> io::Result<u32> {
+    if let Some(limit) = CORE_LIMIT.get() {
+        // SAFETY: setrlimit is async-signal-safe, and the closure does not allocate.
+        unsafe {
+            cmd.pre_exec(|| Ok(setrlimit(Resource::Core, *limit)?));
+        }
+    }
     let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -36,7 +110,10 @@ pub fn spawn_detached(
         .process_group(0)
         .spawn()?;
     let pid = child.id();
-    if let Err(e) = spawn_thread("reaper", move || on_exit(child.wait().ok())) {
+    if let Err(e) = spawn_thread("reaper", move || {
+        let status = child.wait().ok();
+        contain(|| on_exit(status));
+    }) {
         log!("warning: cannot watch process {pid}: {e}");
     }
     Ok(pid)
@@ -106,6 +183,15 @@ pub fn test_dir(name: &str) -> TestDir {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failure_of_a_vital_thread_is_noticed() {
+        let mut failed = false;
+        run_vital(|| {}, || failed = true);
+        assert!(!failed);
+        run_vital(|| panic!("deliberate test panic"), || failed = true);
+        assert!(failed);
+    }
 
     #[test]
     fn only_display_variables_are_imported() {

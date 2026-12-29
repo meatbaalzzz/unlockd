@@ -3,35 +3,13 @@ mod common;
 use std::os::unix::fs::FileExt;
 use std::time::{Duration, Instant};
 
-use common::{FakePort, Rig, credentials, eventually, header, start, wait};
-use unlockd_engine::mock::{self, MockAchievement, MockGame, demo_game};
+use common::{
+    COINS, FakePort, LEVEL, Rig, credentials, eventually, game_with, header, start, unlocks_within,
+    wait,
+};
+use unlockd_engine::mock::{self, MockGame, demo_game};
 use unlockd_engine::{Credentials, EngineError, EngineEvent};
 use unlockd_types::{ServerState, SessionState};
-
-const LEVEL: usize = 0x11;
-const COINS: usize = 0x12;
-
-fn game_with(trigger: &str) -> MockGame {
-    MockGame {
-        achievements: vec![MockAchievement {
-            trigger: trigger.into(),
-            ..demo_game().achievements[0].clone()
-        }],
-        ..demo_game()
-    }
-}
-
-/// Collects unlocks for a while, for tests that expect none.
-fn unlocks_within(rig: &Rig, time: Duration) -> Vec<u32> {
-    std::thread::sleep(time);
-    rig.events
-        .try_iter()
-        .filter_map(|e| match e {
-            EngineEvent::Unlocked { achievement, .. } => Some(achievement.id),
-            _ => None,
-        })
-        .collect()
-}
 
 #[test]
 fn demo_port_earns_the_whole_set_in_casual() {
@@ -327,7 +305,7 @@ fn rejected_token_asks_for_login() {
     rig.server.set_token("another");
     let port = FakePort::new(&rig.dir.ports());
     let s = rig.wait_state(SessionState::NotLoggedIn);
-    assert_eq!(s.message.unwrap(), "The access token has expired.");
+    assert_eq!(s.message.unwrap(), "The login has expired");
     let c = Credentials {
         token: "another".into(),
         ..credentials()
@@ -398,8 +376,10 @@ fn unlocks_survive_an_outage_and_the_end_of_the_game() {
     rig.wait_end();
     std::thread::sleep(Duration::from_millis(1500));
     assert!(rig.server.unlocked().is_empty());
+    assert_eq!(rig.engine.pending_unlocks(), 1);
     rig.server.set_online(true);
     eventually("late unlock", || rig.server.unlocked() == [101]);
+    eventually("nothing left", || rig.engine.pending_unlocks() == 0);
     let late = rig.server.calls("awardachievement").pop().unwrap();
     assert!(late.params["o"].parse::<u32>().unwrap() >= 1);
 }
@@ -542,7 +522,7 @@ fn account_and_browsing_calls() {
     let e = &rig.engine;
     assert!(matches!(
         e.login(mock::USERNAME, "wrong"),
-        Err(EngineError::AuthFailed(m)) if m == "Invalid user/password combination."
+        Err(EngineError::AuthFailed(m)) if m == "Wrong username or password"
     ));
     assert!(matches!(e.fetch_set(9001), Err(EngineError::AuthFailed(_))));
 

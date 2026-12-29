@@ -15,15 +15,14 @@ enum {
     UNL_AUTH = 2,
     UNL_NOT_FOUND = 3,
     UNL_SERVER = 4,
-    UNL_ABORTED = 5
+    UNL_ABORTED = 5,
+    UNL_WRONG_CONSOLE = 6 /* the set is for another console than the port */
 };
 
 enum {
     UNL_EVENT_UNLOCKED = 1,
     UNL_EVENT_COMPLETED = 2,
-    UNL_EVENT_SERVER_ERROR = 3,
-    UNL_EVENT_DISCONNECTED = 4,
-    UNL_EVENT_RECONNECTED = 5
+    UNL_EVENT_REFUSED = 3 /* the server will not take an unlock */
 };
 
 enum { UNL_DONE_LOGIN = 1, UNL_DONE_LOAD = 2 };
@@ -64,11 +63,12 @@ typedef struct unl_game {
     const char *icon_url;
 } unl_game;
 
+/* Messages are fixed text of ours, never something the server sent. */
 typedef struct unl_callbacks {
     uint32_t (*read_memory)(void *ud, uint32_t address, uint8_t *buffer, uint32_t size);
     /* `reply` must be handed back to unl_client_reply exactly once. */
     void (*request)(void *ud, const char *url, const char *body, const char *content_type, void *reply);
-    /* `achievement` is set for UNLOCKED, `message` for SERVER_ERROR. */
+    /* `achievement` is set for UNLOCKED, `message` for REFUSED. */
     void (*event)(void *ud, int event, const unl_achievement *achievement, const char *message);
     void (*done)(void *ud, int what, int result, const char *message);
 } unl_callbacks;
@@ -76,8 +76,11 @@ typedef struct unl_callbacks {
 unl_client *unl_client_new(const char *host, const unl_callbacks *callbacks, void *ud);
 void unl_client_free(unl_client *client);
 void unl_client_login(unl_client *client, const char *username, const char *token);
-void unl_client_load(unl_client *client, const char *hash);
-void unl_client_reply(void *reply, int status, const char *body, size_t length);
+/* Turns down sets for a console with another memory layout than `console_id`. */
+void unl_client_load(unl_client *client, const char *hash, uint32_t console_id);
+/* `body[length]` must be 0. Returns non-zero when this answer settled an unlock: the server has
+ * it or refused it. Otherwise rcheevos sends the unlock again, now or later. */
+int unl_client_reply(void *reply, int status, const char *body, size_t length);
 void unl_client_frame(unl_client *client);
 void unl_client_idle(unl_client *client);
 void unl_client_reset(unl_client *client);
@@ -100,7 +103,7 @@ const char *unl_request_body(const unl_request *request);
 const char *unl_request_content_type(const unl_request *request);
 void unl_request_free(unl_request *request);
 
-/* Parsers return a UNL_ result and fill `error` when it is not UNL_OK. */
+/* Parsers return a UNL_ result and fill `error` when it is not UNL_OK. `body[length]` must be 0. */
 int unl_parse_login(int status, const char *body, size_t length, void *ud,
                     void (*on_user)(void *ud, const unl_user *user), char *error, size_t error_size);
 int unl_parse_resolve_hash(int status, const char *body, size_t length, uint32_t *game_id, char *error,

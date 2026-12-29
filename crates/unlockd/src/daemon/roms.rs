@@ -9,7 +9,7 @@ use unlockd_types::{RaGame, Rom, RomStatus};
 use super::App;
 use crate::error::{ApiError, ApiResult, Code};
 use crate::library::{PortKey, StoredGame};
-use crate::process::{lock, spawn_thread};
+use crate::process::{contain, lock, spawn_thread};
 use crate::{consoles, log};
 
 pub(super) struct Checked {
@@ -130,7 +130,10 @@ impl App {
                     continue;
                 };
                 let path = rom.path.clone();
-                let checked = self.check_rom_with(game.console.map(|c| c.id), rom, resolve);
+                let console = game.console.map(|c| c.id);
+                let Some(checked) = contain(|| self.check_rom_with(console, rom, resolve)) else {
+                    continue;
+                };
                 let mut st = lock(&self.state);
                 if let Some(g) = st.library.get_mut(&game.id)
                     // The user may have linked another file meanwhile.
@@ -139,7 +142,7 @@ impl App {
                     let before = g.clone();
                     checked.apply(g);
                     if *g != before {
-                        self.library_changed_quietly(&st);
+                        self.library_changed(&st);
                     }
                 }
             }
@@ -172,7 +175,7 @@ impl App {
             && r.path == rom.path
         {
             r.hash = Some(hash.clone());
-            self.library_changed_quietly(&st);
+            self.library_changed(&st);
         }
         Some(hash)
     }
