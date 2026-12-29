@@ -1,0 +1,543 @@
+@layer unlockd.tokens, unlockd.base, unlockd.components;
+
+@layer unlockd.components {
+  /* Button ------------------------------------------------------------------ */
+  .u-button {
+    --fill: var(--raised);
+    --ink: var(--text);
+    --rim: var(--edge);
+    --shade: var(--text);
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    block-size: var(--control-md);
+    padding-inline: 16px;
+    border: 1px solid var(--rim);
+    border-radius: var(--radius-button);
+    background: var(--fill);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: var(--text-14);
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--time-fast) linear, border-color var(--time-fast) linear;
+  }
+
+  .u-button:hover {
+    background: color-mix(in oklab, var(--fill), var(--shade) 10%);
+  }
+
+  .u-button:active {
+    background: color-mix(in oklab, var(--fill), var(--shade) 18%);
+  }
+
+  .u-button[data-size="sm"] {
+    block-size: var(--control-sm);
+    padding-inline: 12px;
+  }
+
+  .u-button[data-size="lg"] {
+    block-size: var(--control-lg);
+    padding-inline: 22px;
+    font-size: var(--text-16);
+  }
+
+  .u-button[data-variant="primary"] {
+    --fill: var(--signal);
+    --ink: var(--on-signal);
+    --rim: transparent;
+    --shade: #ffffff;
+    font-weight: 700;
+  }
+
+  .u-button[data-variant="quiet"] {
+    --rim: transparent;
+    background: transparent;
+  }
+
+  .u-button[data-variant="quiet"]:hover {
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+  }
+
+  .u-button[data-variant="quiet"]:active {
+    background: color-mix(in srgb, var(--text) 16%, transparent);
+  }
+
+  .u-button[data-variant="danger"] {
+    --ink: var(--danger);
+    --rim: var(--danger);
+    --shade: var(--danger);
+    background: transparent;
+  }
+
+  .u-button[data-variant="danger"]:hover {
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+  }
+
+  .u-button:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+
+  .u-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .u-button[aria-busy="true"] {
+    cursor: progress;
+  }
+
+  .u-button[aria-busy="true"] .u-button__label {
+    background: linear-gradient(90deg, currentColor 0 33%, color-mix(in srgb, currentColor 45%, transparent) 33% 66%, currentColor 66%) 0 0 / 300% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: u-busy 1.2s steps(9) infinite;
+  }
+
+  @keyframes u-busy {
+    from { background-position: 100% 0; }
+    to { background-position: 0 0; }
+  }
+
+  .u-button--icon {
+    inline-size: var(--control-md);
+    padding: 0;
+  }
+
+  .u-button--icon[data-size="sm"] {
+    inline-size: var(--control-sm);
+    padding: 0;
+  }
+
+  .u-button--icon[data-size="lg"] {
+    inline-size: var(--control-lg);
+    padding: 0;
+  }
+
+  /* Text field -------------------------------------------------------------- */
+  .u-field {
+    display: grid;
+    /* An input has a width of its own that would otherwise push past a narrow field. */
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+    min-inline-size: 0;
+  }
+
+  .u-field__label {
+    font-size: var(--text-14);
+    font-weight: 600;
+  }
+
+  .u-field__box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    block-size: var(--control-md);
+    padding-inline: 12px 3px;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-button);
+    background: var(--raised);
+    color: var(--muted);
+  }
+
+  .u-field__box:has(> .u-field__input:last-child) {
+    padding-inline-end: 12px;
+  }
+
+  .u-field__box:has(> .u-field__input:focus-visible) {
+    outline: 2px solid var(--signal);
+    outline-offset: -1px;
+    border-color: transparent;
+  }
+
+  .u-field__box > .u-button {
+    block-size: 32px;
+    inline-size: 32px;
+  }
+
+  .u-field__input {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    block-size: 100%;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: var(--text-16);
+  }
+
+  .u-field__input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  .u-field__input:disabled {
+    cursor: not-allowed;
+  }
+
+  .u-field:has(.u-field__input:disabled) {
+    opacity: 0.5;
+  }
+
+  .u-field[data-invalid] .u-field__box {
+    border-color: var(--danger);
+  }
+
+  .u-field__hint,
+  .u-field__error {
+    font-size: var(--text-14);
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .u-field__error {
+    color: var(--danger);
+  }
+
+  .u-field__error:empty {
+    display: contents;
+  }
+
+  /* Switch ------------------------------------------------------------------ */
+  .u-switch {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    min-block-size: var(--control-md);
+    cursor: pointer;
+  }
+
+  .u-switch__text {
+    display: grid;
+    font-weight: 500;
+  }
+
+  .u-switch__note {
+    font-size: var(--text-14);
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .u-switch__input {
+    position: absolute;
+    inset-inline-end: 0;
+    inline-size: 44px;
+    block-size: 24px;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+
+  /* A slide switch from the side of a console: square cap, printed track. */
+  .u-switch__track {
+    flex: none;
+    inline-size: 44px;
+    block-size: 24px;
+    padding: 3px;
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    background: var(--bg);
+    transition: background-color var(--time-fast) linear, border-color var(--time-fast) linear;
+  }
+
+  .u-switch__track > span {
+    display: block;
+    inline-size: 16px;
+    block-size: 16px;
+    border-radius: 3px;
+    background: var(--muted);
+    transition: translate var(--time-fast) var(--ease-out), background-color var(--time-fast) linear;
+  }
+
+  .u-switch__input:checked + .u-switch__track {
+    border-color: var(--live);
+    background: color-mix(in oklab, var(--live) 22%, var(--bg));
+  }
+
+  .u-switch__input:checked + .u-switch__track > span {
+    translate: 20px 0;
+    background: var(--live);
+  }
+
+  .u-switch__input:focus-visible + .u-switch__track {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+
+  .u-switch:has(:disabled) {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Slider ------------------------------------------------------------------ */
+  .u-slider {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 4px;
+    align-items: baseline;
+    font-weight: 500;
+  }
+
+  .u-slider__value {
+    font-family: var(--font-count);
+    font-size: var(--text-14);
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .u-slider__input {
+    --thumb: 18px;
+    --at: calc(var(--share) * (100% - var(--thumb)) + var(--thumb) / 2);
+    grid-column: 1 / -1;
+    appearance: none;
+    -webkit-appearance: none;
+    inline-size: 100%;
+    block-size: 28px;
+    margin: 0;
+    background:
+      linear-gradient(var(--text) 0 0) 0 50% / var(--at) 4px no-repeat,
+      linear-gradient(var(--edge) 0 0) 0 50% / 100% 4px no-repeat;
+    cursor: pointer;
+    outline: 0;
+  }
+
+  .u-slider__input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    inline-size: var(--thumb);
+    block-size: 24px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--text);
+    box-shadow: 0 0 0 3px var(--slider-ground, var(--bg));
+  }
+
+  .u-slider__input::-moz-range-thumb {
+    inline-size: var(--thumb);
+    block-size: 24px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--text);
+    box-shadow: 0 0 0 3px var(--slider-ground, var(--bg));
+  }
+
+  .u-slider__input:focus-visible::-webkit-slider-thumb {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+
+  .u-slider__input:focus-visible::-moz-range-thumb {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+
+  .u-slider:has(:disabled) {
+    opacity: 0.45;
+  }
+
+  /* Segmented control ------------------------------------------------------- */
+  .u-segments {
+    display: inline-flex;
+    gap: 2px;
+    max-inline-size: 100%;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+  }
+
+  .u-segments__item {
+    position: relative;
+    display: block;
+    flex: 1 1 auto;
+    cursor: pointer;
+  }
+
+  .u-segments__item > input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+
+  .u-segments__face {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-block-size: 32px;
+    padding-inline: 14px;
+    border-radius: 5px;
+    color: var(--muted);
+    font-size: var(--text-14);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .u-segments[data-size="sm"] .u-segments__face {
+    min-block-size: 26px;
+    padding-inline: 10px;
+  }
+
+  .u-segments__item:hover .u-segments__face {
+    color: var(--text);
+  }
+
+  .u-segments__item > input:checked + .u-segments__face {
+    background: var(--raised);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
+
+  .u-segments__item > input:focus-visible + .u-segments__face {
+    outline: 2px solid var(--signal);
+    outline-offset: 1px;
+  }
+
+  .u-segments__item:has(:disabled) {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Progress ---------------------------------------------------------------- */
+  .u-progress {
+    block-size: 6px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--text) 16%, transparent);
+  }
+
+  .u-progress > span {
+    display: block;
+    block-size: 100%;
+    inline-size: calc(var(--share) * 100%);
+    background: var(--text);
+  }
+
+  .u-progress[data-full] > span {
+    background: var(--gold);
+  }
+
+  /* Dialog ------------------------------------------------------------------ */
+  .u-dialog {
+    position: fixed;
+    inset: 0;
+    inline-size: 100vw;
+    block-size: 100dvh;
+    max-inline-size: none;
+    max-block-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  .u-dialog::backdrop {
+    background: none;
+  }
+
+  .u-dialog__scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--scrim);
+  }
+
+  .u-dialog__scroller {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    padding: 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .u-dialog__panel {
+    --slider-ground: var(--panel);
+    position: relative;
+    margin: auto;
+    inline-size: min(100%, 560px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--panel);
+    outline: 0;
+  }
+
+  .u-dialog__panel[data-size="sm"] {
+    inline-size: min(100%, 420px);
+  }
+
+  .u-dialog__panel[data-size="lg"] {
+    inline-size: min(100%, 880px);
+  }
+
+  .u-dialog__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 12px 8px 24px;
+  }
+
+  .u-dialog__header--bare {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 1;
+    padding: 12px;
+  }
+
+  .u-dialog__title {
+    font-size: var(--text-20);
+  }
+
+  .u-dialog__body {
+    padding: 4px 24px 24px;
+  }
+
+  .u-dialog__header--bare + .u-dialog__body {
+    padding: 24px;
+  }
+
+  .u-dialog__footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 16px 24px;
+    border-block-start: 1px solid var(--line);
+  }
+
+  html:has(.u-dialog[open]) {
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .u-button,
+    .u-switch__track,
+    .u-switch__track > span {
+      transition-duration: 0ms;
+    }
+
+    .u-button[aria-busy="true"] .u-button__label {
+      animation: none;
+      -webkit-text-fill-color: currentColor;
+    }
+  }
+}

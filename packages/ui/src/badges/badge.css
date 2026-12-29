@@ -1,0 +1,53 @@
+@layer unlockd.tokens, unlockd.base, unlockd.components;
+
+@layer unlockd.components {
+  .u-badge {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    inline-size: var(--badge-size, 64px);
+    block-size: var(--badge-size, 64px);
+    overflow: hidden;
+    border-radius: var(--radius-badge, 4px);
+    vertical-align: middle;
+    background: #2a2c33;
+  }
+
+  .u-badge > :is(svg, img) {
+    position: absolute;
+    inset: 0;
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: none;
+    object-fit: cover;
+  }
+
+  .u-badge > img[data-pixelated] {
+    image-rendering: pixelated;
+  }
+
+  .u-badge > img[data-grey] {
+    filter: grayscale(1) contrast(0.8) brightness(0.62);
+  }
+
+  .u-badge-unlock__colour {
+    position: absolute;
+    inset: 0;
+  }
+
+  .u-badge-unlock__colour > .u-badge {
+    display: block;
+    border-radius: 0;
+  }
+
+  .u-badge-unlock__edge {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    block-size: 6.25%;
+    background: #f8f4e6;
+    opacity: 0;
+    visibility: hidden;
+  }
+}

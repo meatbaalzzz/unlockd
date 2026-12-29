@@ -1,0 +1,49 @@
+.g-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 12px 32px;
+  border-block-end: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.g-bar .u-wordmark { margin-inline-end: auto; }
+.g-main { display: grid; gap: 72px; max-inline-size: 1440px; margin: auto; padding: 40px 32px 96px; }
+.g-main section { display: grid; gap: 20px; min-inline-size: 0; }
+.g-head, .g-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.g-head h2 { margin-inline-end: auto; }
+.g-note { color: var(--muted); }
+
+.g-play { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.g-screen { position: relative; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 10px; background: #000; }
+.g-screen--small { display: grid; place-items: center; grid-template-columns: minmax(0, 1fr); padding: 16px; }
+.g-panel { display: grid; gap: 16px; min-inline-size: 0; padding: 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); --slider-ground: var(--panel); }
+.g-panel > * { min-inline-size: 0; }
+.g-wrap { flex-wrap: wrap; }
+.g-three { display: grid; grid-template-columns: repeat(3, 1fr); }
+.g-three .u-segments__face { padding-inline: 4px; }
+.g-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 24px; }
+.g-themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 24px; }
+.g-themes figcaption { padding-block-start: 8px; color: var(--muted); }
+.g-themes strong { color: var(--text); }
+
+.g-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 24px 16px; }
+.g-badges button { display: grid; justify-items: start; gap: 4px; inline-size: 100%; padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
+.g-badges strong { margin-block-start: 6px; line-height: 1.2; }
+.g-badges button > span:last-child { font-size: 14px; line-height: 1.35; color: var(--muted); }
+
+.g-panel--brand { justify-items: start; background: var(--bg); }
+.g-icons { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); }
+.g-cover { inline-size: 96px; block-size: 96px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.g-dialog { display: grid; grid-template-columns: 160px 1fr; gap: 20px; align-items: center; }
+.g-dialog__cover { inline-size: 160px; block-size: 160px; }
+.g-swatches { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); background: var(--bg); font-size: 14px; }
+.g-swatches i { display: block; block-size: 48px; margin-block-end: 6px; border: 1px solid var(--line); border-radius: 6px; }
+
+@media (max-width: 960px) {
+  .g-play { grid-template-columns: minmax(0, 1fr); }
+}

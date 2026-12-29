@@ -1,0 +1,128 @@
+@layer unlockd.tokens, unlockd.base, unlockd.components;
+
+@layer unlockd.components {
+  .ut[data-theme="unlockd"] {
+    --halo-rgb: 20 22 27;
+    font-family: var(--font-body);
+  }
+
+  .ut-u {
+    position: relative;
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr) auto;
+    column-gap: 14px;
+    align-items: center;
+    inline-size: max-content;
+    min-inline-size: min(300px, 100%);
+    max-inline-size: 430px;
+    padding-inline: 10px 34px;
+    color: #ece8df;
+  }
+
+  .ut-u__panel {
+    position: absolute;
+    inset: 8px 0;
+  }
+
+  .ut-u__bg {
+    border: 1px solid #333846;
+    border-radius: 10px;
+    background: #1c1f27;
+    box-shadow: 0 10px 28px rgb(0 0 0 / 0.42);
+  }
+
+  .ut-u__badge {
+    position: relative;
+    inline-size: 80px;
+    block-size: 80px;
+    border-radius: 4px;
+    box-shadow: 0 0 0 3px #1c1f27;
+  }
+
+  .ut-u__text {
+    position: relative;
+    display: grid;
+    row-gap: 3px;
+    padding-block: 18px;
+  }
+
+  .ut-u__title {
+    font-size: 17px;
+    font-weight: 800;
+    font-stretch: 118%;
+    line-height: 1.18;
+    letter-spacing: -0.005em;
+    word-spacing: 0.08em;
+  }
+
+  .ut-u__desc {
+    font-size: 14px;
+    font-weight: 450;
+    line-height: 1.32;
+    word-spacing: 0.05em;
+    color: #c6c8d0;
+  }
+
+  .ut-u__points {
+    position: relative;
+    display: grid;
+    justify-items: end;
+    margin-inline-start: 4px;
+  }
+
+  .ut-u__number {
+    min-inline-size: 2ch;
+    font-family: var(--font-count);
+    font-size: 22px;
+    line-height: 1;
+    text-align: end;
+    color: #f4c34e;
+  }
+
+  .ut-u__unit {
+    font-size: 12px;
+    line-height: 1.3;
+    color: #c6c8d0;
+  }
+
+  .ut-u__led {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    inline-size: 12px;
+    block-size: 5px;
+    border-radius: 1.5px;
+    background: #4ed08a;
+    box-shadow: 0 0 0 1px rgb(20 22 27 / 0.8);
+  }
+
+  .ut-u__led[data-lit="standby"] {
+    background: #f2b84b;
+  }
+
+  .ut[data-theme="unlockd"][data-kind="mastery"] .ut-u__badge {
+    box-shadow: 0 0 0 3px #f4c34e;
+  }
+
+  .ut[data-theme="unlockd"][data-kind="mastery"] .ut-u__title {
+    color: #f4c34e;
+  }
+
+  .ut[data-theme="unlockd"][data-kind="connected"] .ut-u {
+    grid-template-columns: 56px minmax(0, 1fr);
+    min-inline-size: 240px;
+  }
+
+  .ut[data-theme="unlockd"][data-kind="connected"] .ut-u__badge {
+    inline-size: 56px;
+    block-size: 56px;
+  }
+
+  .ut[data-theme="unlockd"][data-kind="connected"] .ut-u__panel {
+    inset: 0;
+  }
+
+  .ut[data-theme="unlockd"][data-kind="connected"] .ut-u__text {
+    padding-block: 12px;
+  }
+}

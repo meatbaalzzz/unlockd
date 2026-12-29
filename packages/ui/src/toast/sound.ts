@@ -1,0 +1,148 @@
+import type { ToastTheme } from "../types";
+
+interface Note {
+  /** Start, in seconds. */
+  t: number;
+  /** Frequency in Hz. */
+  f: number;
+  /** Length in seconds. */
+  d: number;
+  /** 0 to 1, before the master gain. */
+  g?: number;
+  wave?: "sine" | "triangle" | "pulse12" | "pulse25" | "pulse50" | "noise";
+  /** Glide to this frequency. */
+  to?: number;
+}
+
+const midi = (n: number): number => 440 * 2 ** ((n - 69) / 12);
+
+function run(notes: readonly number[], step: number, base: Omit<Note, "t" | "f">, start = 0): Note[] {
+  return notes.map((n, i) => ({ ...base, t: start + i * step, f: midi(n) }));
+}
+
+// Short original phrases. Each starts with its theme's timeline and lands with its main beat.
+const CUES: Record<ToastTheme, () => Note[]> = {
+  unlockd: () => [
+    ...run([57, 59, 62, 64, 66, 69, 71, 74], 0.08, { d: 0.05, g: 0.28, wave: "triangle" }, 0.42),
+    { t: 1.08, f: midi(78), d: 0.5, g: 0.7, wave: "triangle" },
+    { t: 1.08, f: midi(69), d: 0.6, g: 0.45, wave: "sine" },
+  ],
+  trophy: () => [
+    { t: 0.02, f: midi(67), d: 0.9, g: 0.5, wave: "sine" },
+    { t: 0.16, f: midi(76), d: 1.1, g: 0.42, wave: "sine" },
+    { t: 0.16, f: midi(83), d: 0.7, g: 0.12, wave: "sine" },
+  ],
+  super16: () => [
+    ...run([62, 65, 69, 74, 72, 77], 0.075, { d: 0.09, g: 0.42, wave: "pulse25" }, 0.1),
+    ...run([62, 65, 69, 74, 72, 77], 0.075, { d: 0.09, g: 0.12, wave: "pulse25" }, 0.26),
+    { t: 0.1, f: midi(50), d: 0.42, g: 0.5, wave: "triangle" },
+    { t: 0.55, f: midi(81), d: 0.36, g: 0.36, wave: "pulse25" },
+  ],
+  dmg: () => [
+    { t: 0.0, f: 5200, d: 0.05, g: 0.16, wave: "noise" },
+    ...run([76, 71, 80], 0.09, { d: 0.07, g: 0.42, wave: "pulse12" }, 0.42),
+    { t: 0.72, f: midi(83), d: 0.24, g: 0.42, wave: "pulse12" },
+  ],
+  cart64: () => [
+    { t: 0.42, f: 1500, d: 0.05, g: 0.5, wave: "noise" },
+    { t: 0.42, f: 150, to: 58, d: 0.14, g: 1, wave: "sine" },
+    { t: 0.6, f: 2600, d: 0.03, g: 0.42, wave: "noise" },
+    { t: 0.76, f: midi(74), d: 0.55, g: 0.4, wave: "sine" },
+    { t: 0.76, f: midi(74) * 2.76, d: 0.2, g: 0.13, wave: "sine" },
+    { t: 0.88, f: midi(79), d: 0.7, g: 0.4, wave: "sine" },
+  ],
+  arcade: () => [
+    { t: 0.0, f: 90, to: 1300, d: 0.2, g: 0.3, wave: "pulse50" },
+    ...run([72, 79, 75, 82, 78, 85], 0.055, { d: 0.05, g: 0.3, wave: "pulse50" }, 0.36),
+    { t: 0.7, f: midi(84), d: 0.09, g: 0.3, wave: "pulse50" },
+    { t: 0.84, f: midi(84), d: 0.2, g: 0.3, wave: "pulse50" },
+  ],
+};
+
+const MASTER = 0.09;
+let context: AudioContext | null = null;
+const pulses = new Map<number, PeriodicWave>();
+let noise: AudioBuffer | null = null;
+
+function pulse(ctx: AudioContext, duty: number): PeriodicWave {
+  const hit = pulses.get(duty);
+  if (hit) return hit;
+  const size = 32;
+  const real = new Float32Array(size);
+  const imag = new Float32Array(size);
+  for (let n = 1; n < size; n++) real[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * duty);
+  const wave = ctx.createPeriodicWave(real, imag);
+  pulses.set(duty, wave);
+  return wave;
+}
+
+function hiss(ctx: AudioContext): AudioBuffer {
+  if (noise) return noise;
+  noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
+  const data = noise.getChannelData(0);
+  let seed = 0x5a17;
+  for (let i = 0; i < data.length; i++) {
+    seed = (seed * 16807) % 2147483647;
+    data[i] = (seed / 2147483647) * 2 - 1;
+  }
+  return noise;
+}
+
+/**
+ * Plays a theme's cue. Returns a function that cuts it short. Does nothing, quietly, where
+ * audio is missing or the browser has not seen a user gesture yet.
+ */
+export function playCue(theme: ToastTheme, volume = 1): () => void {
+  if (typeof window === "undefined" || typeof window.AudioContext === "undefined") return () => {};
+  let master: GainNode;
+  let ctx: AudioContext;
+  try {
+    ctx = context ??= new AudioContext();
+    if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+    master = ctx.createGain();
+    master.gain.value = MASTER * Math.min(1, Math.max(0, volume));
+    master.connect(ctx.destination);
+    const start = ctx.currentTime + 0.02;
+    for (const note of CUES[theme]()) schedule(ctx, master, start, note);
+  } catch {
+    return () => {};
+  }
+  return () => {
+    const now = ctx.currentTime;
+    master.gain.cancelScheduledValues(now);
+    master.gain.setTargetAtTime(0, now, 0.02);
+    setTimeout(() => master.disconnect(), 200);
+  };
+}
+
+function schedule(ctx: AudioContext, out: AudioNode, start: number, note: Note): void {
+  const { t, f, d, g = 0.5, wave = "sine", to } = note;
+  const at = start + t;
+  const envelope = ctx.createGain();
+  envelope.gain.setValueAtTime(0, at);
+  envelope.gain.linearRampToValueAtTime(g, at + 0.004);
+  envelope.gain.exponentialRampToValueAtTime(0.0008, at + d);
+  envelope.connect(out);
+
+  if (wave === "noise") {
+    const source = ctx.createBufferSource();
+    source.buffer = hiss(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = f;
+    source.connect(filter).connect(envelope);
+    source.start(at);
+    source.stop(at + d + 0.02);
+    return;
+  }
+  const oscillator = ctx.createOscillator();
+  if (wave === "pulse12") oscillator.setPeriodicWave(pulse(ctx, 0.125));
+  else if (wave === "pulse25") oscillator.setPeriodicWave(pulse(ctx, 0.25));
+  else if (wave === "pulse50") oscillator.setPeriodicWave(pulse(ctx, 0.5));
+  else oscillator.type = wave;
+  oscillator.frequency.setValueAtTime(f, at);
+  if (to) oscillator.frequency.exponentialRampToValueAtTime(to, at + d);
+  oscillator.connect(envelope);
+  oscillator.start(at);
+  oscillator.stop(at + d + 0.02);
+}

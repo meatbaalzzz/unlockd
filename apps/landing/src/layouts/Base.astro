@@ -1,0 +1,79 @@
+---
+import archivo from "@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url";
+import "@unlockd/ui/styles.css";
+import "../styles/site.css";
+import { DOWNLOAD_URL, REPO, type Lang } from "../config";
+import { asset, COPY, home } from "../i18n";
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description: string;
+  indexed?: boolean;
+}
+const { lang, title, description, indexed = true } = Astro.props;
+const copy = COPY[lang];
+const absolute = (path: string) => new URL(path, Astro.site).href;
+const url = absolute(home(lang));
+const image = absolute(asset(`og-${lang}.png`));
+
+const app = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Unlockd",
+  description,
+  url,
+  image,
+  inLanguage: lang,
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Linux",
+  isAccessibleForFree: true,
+  license: "https://www.gnu.org/licenses/gpl-3.0.html",
+  creativeWorkStatus: DOWNLOAD_URL ? "Alpha" : "In development",
+  sameAs: REPO,
+  ...(DOWNLOAD_URL ? { downloadUrl: DOWNLOAD_URL } : {}),
+};
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>document.documentElement.classList.add("js");</script>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="preload" href={archivo} as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href={asset("favicon.svg")} type="image/svg+xml" />
+    <link rel="icon" href={asset("favicon-32.png")} type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href={asset("apple-touch-icon.png")} />
+    <meta name="theme-color" content="#14161b" />
+    <meta name="color-scheme" content="dark" />
+    {indexed ? (
+      <>
+        <link rel="canonical" href={url} />
+        <link rel="alternate" hreflang="en" href={absolute(home("en"))} />
+        <link rel="alternate" hreflang="es" href={absolute(home("es"))} />
+        <link rel="alternate" hreflang="x-default" href={absolute(home("en"))} />
+        <link rel="sitemap" href={asset("sitemap-index.xml")} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Unlockd" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={url} />
+        <meta property="og:locale" content={lang === "en" ? "en_US" : "es_ES"} />
+        <meta property="og:locale:alternate" content={lang === "en" ? "es_ES" : "en_US"} />
+        <meta property="og:image" content={image} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={copy.meta.ogAlt} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <script is:inline type="application/ld+json" set:html={JSON.stringify(app)} />
+      </>
+    ) : (
+      <meta name="robots" content="noindex" />
+    )}
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

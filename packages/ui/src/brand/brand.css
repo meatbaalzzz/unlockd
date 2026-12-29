@@ -1,0 +1,44 @@
+@layer unlockd.tokens, unlockd.base, unlockd.components;
+
+@layer unlockd.components {
+  .u-led {
+    display: inline-block;
+    flex: none;
+    inline-size: 14px;
+    block-size: 6px;
+    border-radius: 2px;
+    background: var(--standby);
+    vertical-align: middle;
+  }
+
+  .u-led[data-state="live"] {
+    background: var(--live);
+  }
+
+  /* Off is a lens with nothing behind it, so the three states differ by more than hue. */
+  .u-led[data-state="offline"] {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--muted);
+  }
+
+  .u-wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42em;
+    color: inherit;
+    font-size: var(--wordmark-size, 28px);
+    line-height: 1;
+  }
+
+  .u-wordmark__letters {
+    block-size: 0.84em;
+    inline-size: auto;
+    overflow: visible;
+  }
+
+  .u-logo {
+    display: block;
+    flex: none;
+    border-radius: 12.5%;
+  }
+}
