@@ -1,0 +1,24 @@
+[package]
+name = "unlockd-engine"
+description = "Evaluates RetroAchievements sets against memory published by PC ports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# Fake RetroAchievements server for tests and demos.
+mock = ["dep:serde_json"]
+
+[dependencies]
+libc = "0.2"
+rcheevos-sys = { path = "../rcheevos-sys" }
+serde_json = { version = "1", optional = true }
+unlockd-types = { path = "../unlockd-types" }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[dev-dependencies]
+# Turns the feature on for this crate's own tests and examples.
+unlockd-engine = { path = ".", features = ["mock"] }
+
+[lints]
+workspace = true
