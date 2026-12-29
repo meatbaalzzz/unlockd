@@ -38,16 +38,30 @@ pub struct Response {
 }
 
 impl Response {
-    /// Room for one more byte in `body` saves a copy.
-    pub fn new(status: u16, mut body: Vec<u8>) -> Response {
-        if body.len() == body.capacity() {
-            let mut larger = Vec::with_capacity(body.len() + 1);
-            larger.extend_from_slice(&body);
-            wipe(&mut body);
-            body = larger;
-        }
+    pub fn new(status: u16, body: &[u8]) -> Response {
+        let mut response = Response::with_capacity(status, body.len());
+        response.append(body);
+        response
+    }
+
+    pub fn with_capacity(status: u16, length: usize) -> Response {
+        let mut body = Vec::with_capacity(length + 1);
         body.push(0);
         Response { status, body }
+    }
+
+    pub fn append(&mut self, bytes: &[u8]) {
+        self.body.pop();
+        let needed = self.body.len() + bytes.len() + 1;
+        if needed > self.body.capacity() {
+            // Not left to Vec, which would free the old buffer without clearing it.
+            let mut larger = Vec::with_capacity(needed.max(self.body.len() * 2));
+            larger.extend_from_slice(&self.body);
+            wipe(&mut self.body);
+            self.body = larger;
+        }
+        self.body.extend_from_slice(bytes);
+        self.body.push(0);
     }
 
     pub fn is_json(&self) -> bool {
@@ -72,7 +86,7 @@ impl Drop for Response {
 }
 
 /// Clears memory that is about to be freed.
-fn wipe(bytes: &mut [u8]) {
+pub fn wipe(bytes: &mut [u8]) {
     unsafe { libc::explicit_bzero(bytes.as_mut_ptr().cast(), bytes.len()) };
 }
 
@@ -615,6 +629,18 @@ mod tests {
     #[test]
     fn a_new_client_is_casual() {
         assert!(!Client::new("http://127.0.0.1:1", Snapshot::default()).hardcore());
+    }
+
+    #[test]
+    fn a_response_grows_and_stays_terminated() {
+        let mut r = Response::with_capacity(200, 0);
+        assert!(!r.is_json());
+        for piece in [&b"{"[..], b"", &[b'x'; 5000], b"}"] {
+            r.append(piece);
+        }
+        assert!(r.is_json());
+        assert_eq!((r.parts().2, r.body.len()), (5002, 5003));
+        assert_eq!(r.body[5001..], *b"}\0");
     }
 
     #[test]
