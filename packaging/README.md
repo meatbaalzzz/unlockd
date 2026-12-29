@@ -75,26 +75,8 @@ The daemon started that way has its own copy of the AppImage mounted, so it keep
 after the window closes. It does not come back by itself after a reboot. After replacing the file with a newer version, run
 `Unlockd.AppImage ctl shutdown` once so that the new daemon takes over.
 
-**Start at login does not work from the AppImage yet.** `autostart.rs` writes the path of the
-running program to the unit, and for an AppImage that is a mount that is gone after a reboot.
-Until it uses the `APPIMAGE` variable, this is the unit that works, in
-`~/.config/systemd/user/unlockd.service`:
-
-```ini
-[Unit]
-Description=Unlockd, RetroAchievements for PC ports
-
-[Service]
-ExecStart="/full/path/to/Unlockd.AppImage" daemon
-Restart=on-failure
-RestartSec=5
-KillMode=process
-
-[Install]
-WantedBy=default.target
-```
-
-Then run `systemctl --user daemon-reload` and `systemctl --user enable --now unlockd`.
+**Start at login** works from Settings: the unit points at the AppImage file itself. If you move
+the file, open it from its new place and turn the setting on again.
 
 ## Check the files
 
