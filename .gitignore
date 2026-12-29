@@ -1,0 +1,16 @@
+node_modules/
+target/
+dist/
+.astro/
+*.log
+.env*
+playwright-report/
+test-results/
+# never commit game data
+*.sfc
+*.smc
+*.z64
+*.n64
+*.v64
+*.iso
+*.chd
