@@ -312,20 +312,27 @@ fn the_account_is_kept_without_the_password() {
     assert_eq!(status["account"]["username"], "demo");
     w.stop();
 
+    let data = w.path("data");
+    let leave_copies = || {
+        for old in ["credentials.json.bak", ".credentials.json.4242.tmp"] {
+            fs::copy(&file, data.join(old)).unwrap();
+        }
+    };
+    let files = || fs::read_dir(&data).unwrap().count();
+
     // A token the server no longer accepts is forgotten.
+    leave_copies();
     w.server.set_online(true);
     w.server.set_token("another-token");
     w.start();
-    wait_for("the login to be dropped", || !file.exists());
+    wait_for("the login to be dropped", || files() == 0);
     let mut c = w.client();
     assert_eq!(c.ok("daemon.status", json!({}))["account"], Value::Null);
     w.server.set_token(mock::TOKEN);
     c.login();
-    for old in ["credentials.json.bak", ".credentials.json.4242.tmp"] {
-        fs::copy(&file, w.path("data").join(old)).unwrap();
-    }
+    leave_copies();
     c.ok("account.logout", json!({}));
-    assert_eq!(fs::read_dir(w.path("data")).unwrap().count(), 0);
+    assert_eq!(files(), 0);
     w.stop();
     let log = w.read("log");
     for secret in [
@@ -810,6 +817,13 @@ fn damaged_files_are_kept_aside() {
     assert!(!w.read("log").contains("secret-text"));
 }
 
+/// The soft and hard core size limits in the text of `/proc/PID/limits`.
+fn core_limit(limits: &str) -> (String, String) {
+    let line = limits.lines().find(|l| l.starts_with("Max core file size"));
+    let mut words = line.unwrap().split_whitespace().skip(4).map(String::from);
+    (words.next().unwrap(), words.next().unwrap())
+}
+
 /// Whether other programs of the same user are kept out of a process's memory.
 fn memory_is_private(pid: u32) -> bool {
     use std::os::unix::fs::MetadataExt;
@@ -820,22 +834,30 @@ fn memory_is_private(pid: u32) -> bool {
 }
 
 #[test]
-fn secrets_stay_out_of_core_dumps_but_games_can_dump() {
+fn secrets_stay_out_of_core_dumps_but_children_can_dump() {
+    use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
+    // Where dumps are off by default, a lost limit would go unnoticed.
+    let maximum = getrlimit(Resource::Core).maximum;
+    let current = maximum;
+    setrlimit(Resource::Core, Rlimit { current, maximum }).unwrap();
+
     let mut w = World::new("cores");
-    let exe = w.script(
-        "home/game.sh",
-        "ulimit -S -c > core-limit.tmp; mv core-limit.tmp core-limit",
-    );
+    // The owner of its memory tells whether a process can be dumped.
+    let report = |name: &str| {
+        format!(
+            "{{ grep '^Max core' /proc/$$/limits; stat -c %u /proc/$$/mem; }} > \"$HOME/{name}.tmp\"
+             mv \"$HOME/{name}.tmp\" \"$HOME/{name}\""
+        )
+    };
+    let exe = w.script("home/game.sh", &report("game"));
+    let overlay = w.script("overlay", &report("overlay"));
+    symlink(&overlay, w.path("bin/unlockd-overlay")).unwrap();
     w.start();
     let pid = w.daemon.as_ref().unwrap().id();
-    let limit = |pid: &str| {
-        let text = fs::read_to_string(format!("/proc/{pid}/limits")).unwrap();
-        let line = text.lines().find(|l| l.starts_with("Max core file size"));
-        let mut words = line.unwrap().split_whitespace().skip(4).map(String::from);
-        (words.next().unwrap(), words.next().unwrap())
-    };
-    let given = limit("self");
-    assert_eq!(limit(&pid.to_string()), ("0".into(), given.1));
+    let limits = |pid: &str| fs::read_to_string(format!("/proc/{pid}/limits")).unwrap();
+    let given = core_limit(&limits("self"));
+    let own = core_limit(&limits(&pid.to_string()));
+    assert_eq!(own, ("0".into(), given.1.clone()));
     if !rustix::process::geteuid().is_root() {
         assert!(memory_is_private(pid));
     }
@@ -843,10 +865,15 @@ fn secrets_stay_out_of_core_dumps_but_games_can_dump() {
     let mut c = w.client();
     let g = c.ok("library.add", json!({"name": "G", "executable": exe}));
     c.ok("library.launch", json!({"id": g["id"]}));
-    wait_for("the game", || w.path("home/core-limit").exists());
-    let blocks = w.read("home/core-limit");
-    // Shells count in blocks, so only compare whether dumps are on.
-    assert_eq!(blocks.trim() == "0", given.0 == "0", "{blocks}");
+    c.ok("overlay.preview", json!({}));
+    for child in ["home/game", "home/overlay"] {
+        wait_for(child, || w.path(child).exists());
+        let text = w.read(child);
+        let (limits, owner) = text.trim_end().rsplit_once('\n').unwrap();
+        assert_eq!(core_limit(limits), given, "{child}");
+        let me = rustix::process::geteuid().as_raw().to_string();
+        assert_eq!(owner, me, "{child}");
+    }
 }
 
 #[test]
