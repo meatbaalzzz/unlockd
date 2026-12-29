@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Unlockd
+GenericName=Achievements for PC ports
+GenericName[es]=Logros para ports de PC
+Comment=RetroAchievements for native recomps and decomps
+Comment[es]=RetroAchievements para recomps y decomps nativos
+Exec=unlockd-app
+Icon=io.github.meatbaalzzz.unlockd
+Terminal=false
+Categories=Game;
+Keywords=achievements;retroachievements;recomp;decomp;
+Keywords[es]=logros;retroachievements;recomp;decomp;
+StartupWMClass=unlockd-app

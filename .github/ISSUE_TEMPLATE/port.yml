@@ -1,0 +1,64 @@
+name: Support a port
+description: Ask for a recomp or decomp that does not work with Unlockd yet
+labels: [enhancement]
+title: "Port: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A port has to publish its memory for Unlockd to work, so its developers have to agree.
+        This request helps to decide which runtime or port comes next.
+  - type: input
+    id: port
+    attributes:
+      label: Port
+      description: Name and link to its page or source code. No links to ROMs.
+    validations:
+      required: true
+  - type: input
+    id: console
+    attributes:
+      label: Original console and game
+      placeholder: Super Nintendo, Super Mario World
+    validations:
+      required: true
+  - type: input
+    id: set
+    attributes:
+      label: RetroAchievements set
+      description: Link to the game on retroachievements.org.
+      placeholder: https://retroachievements.org/game/228
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: What it is built on
+      options:
+        - I do not know
+        - snesrecomp
+        - N64ModernRuntime (N64Recomp)
+        - psxrecomp
+        - A decompilation
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Your relation to the port
+      options: [I play it, I contribute to it, I maintain it]
+    validations:
+      required: true
+  - type: checkboxes
+    id: searched
+    attributes:
+      label: Before you send it
+      options:
+        - label: I searched the issues and nobody has asked for this port
+          required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: For example, a conversation with the port's developers about this.

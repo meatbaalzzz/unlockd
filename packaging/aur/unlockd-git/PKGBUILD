@@ -1,0 +1,52 @@
+# Maintainer: meatbaalzzz
+
+pkgname=unlockd-git
+pkgver=0.1.0.r0.g0000000
+pkgrel=1
+pkgdesc='RetroAchievements for native PC ports (development version)'
+arch=('x86_64')
+url='https://github.com/meatbaalzzz/unlockd'
+license=('GPL-3.0-only')
+depends=(
+  'cairo'
+  'gcc-libs'
+  'gdk-pixbuf2'
+  'glib2'
+  'glibc'
+  'gtk-layer-shell' # opened at run time by the overlay
+  'gtk3'
+  'hicolor-icon-theme'
+  'libsoup3'
+  'webkit2gtk-4.1'
+  'xdg-utils' # opens links from the app
+)
+makedepends=('cargo' 'git' 'nodejs' 'npm')
+optdepends=('libnotify: notifications on desktops without layer shell, such as GNOME')
+provides=('unlockd')
+conflicts=('unlockd')
+# makepkg's LTO breaks the C code inside Rust crates, and the release profile strips.
+options=('!lto' '!debug')
+source=("git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd unlockd
+  # Before the first tag there is only the version in Cargo.toml to count from.
+  git describe --long --tags --match 'v*' --abbrev=7 2>/dev/null |
+    sed 's/^v//;s/-\([0-9]*-g\)/.r\1/;s/-/./g' | grep . ||
+    printf '%s.r%s.g%s' \
+      "$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)" \
+      "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+build() {
+  cd unlockd
+  export CARGO_HOME="$srcdir/cargo-home" npm_config_cache="$srcdir/npm-cache"
+  export CARGO_TARGET_DIR="$srcdir/target"
+  packaging/build.sh "$srcdir/bin"
+}
+
+package() {
+  cd unlockd
+  packaging/install.sh "$srcdir/bin" "$pkgdir"
+}

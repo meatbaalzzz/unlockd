@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Starts the overlay with the bundled GTK and WebKit, like AppRun.app does for the app.
+APPDIR=$(dirname "$(readlink -f "$0")")
+export APPDIR
+for hook in "$APPDIR"/apprun-hooks/*.sh; do
+    # shellcheck source=/dev/null
+    [ -f "$hook" ] && . "$hook"
+done
+export LD_LIBRARY_PATH="$APPDIR/usr/lib:$APPDIR/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# Tauri's bundler rewrites the paths inside WebKit to be relative to usr/.
+cd "$APPDIR/usr" || exit 1
+exec bin/unlockd-overlay "$@"

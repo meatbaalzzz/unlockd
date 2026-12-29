@@ -1,0 +1,59 @@
+name: Something does not work
+description: A bug in the app, the daemon, the overlay or a package
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everything you write here is public. Do not paste your RetroAchievements token or
+        password, and do not attach ROMs.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: And what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. Open the game
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Unlockd version
+      description: From Settings, About, or "unlockd --version".
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options: [AppImage, AUR (unlockd-bin), AUR (unlockd-git), Built from source, Other]
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distribution and desktop
+      placeholder: Arch Linux, Hyprland
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game and port version
+      description: Only if it happens with one game.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: |
+        If Unlockd starts at login: journalctl --user -u unlockd -b
+        Read it before you paste it.
+      render: text

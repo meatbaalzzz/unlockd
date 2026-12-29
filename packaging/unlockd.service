@@ -1,0 +1,14 @@
+# The daemon writes this same unit to ~/.config/systemd/user when the player turns on
+# "start at login" (crates/unlockd/src/autostart.rs). Keep both the same.
+[Unit]
+Description=Unlockd, RetroAchievements for PC ports
+
+[Service]
+ExecStart=/usr/bin/unlockd
+Restart=on-failure
+RestartSec=5
+# Games started from Unlockd live in this unit's control group and must survive a restart.
+KillMode=process
+
+[Install]
+WantedBy=default.target

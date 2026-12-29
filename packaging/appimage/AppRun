@@ -1,0 +1,37 @@
+#!/bin/sh
+# Entry point of the AppImage.
+#   Unlockd.AppImage            the app, and the daemon if it is not running
+#   Unlockd.AppImage daemon     only the daemon, in the foreground
+#   Unlockd.AppImage ctl ...    unlockctl
+here=$(dirname "$(readlink -f "$0")")
+self=${APPIMAGE:-$here/AppRun}
+
+case ${1-} in
+daemon)
+    shift
+    # The overlay needs the bundled GTK. The daemon must not have it in its environment,
+    # because the games it starts would inherit it.
+    UNLOCKD_OVERLAY_BIN=$here/overlay
+    export UNLOCKD_OVERLAY_BIN
+    exec "$here/usr/bin/unlockd" "$@"
+    ;;
+ctl)
+    shift
+    exec "$here/usr/bin/unlockctl" "$@"
+    ;;
+esac
+
+# The daemon runs from its own copy of the AppImage, so it stays when the window closes.
+# Status 3 means that no daemon is running.
+"$here/usr/bin/unlockctl" status >/dev/null 2>&1
+if [ $? -eq 3 ]; then
+    setsid "$self" daemon </dev/null >/dev/null 2>&1 &
+    tries=30
+    while [ $tries -gt 0 ]; do
+        "$here/usr/bin/unlockctl" status >/dev/null 2>&1
+        [ $? -ne 3 ] && break
+        tries=$((tries - 1))
+        sleep 0.1
+    done
+fi
+exec "$here/AppRun.app" "$@"
