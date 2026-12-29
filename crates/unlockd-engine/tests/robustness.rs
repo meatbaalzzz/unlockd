@@ -7,10 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
-use common::{
-    COINS, FakePort, LEVEL, Rig, TempDir, credentials, eventually, game_with, header,
-    unlocks_within,
-};
+use common::{COINS, FakePort, LEVEL, Rig, TempDir, eventually, game_with, header, unlocks_within};
 use unlockd_engine::mock::{self, MockGame, demo_game};
 use unlockd_engine::{EngineError, EngineEvent, guess_console, hash_rom};
 use unlockd_types::SessionState;
@@ -64,7 +61,10 @@ fn progress_does_not_survive_lost_frames() {
     port.publish();
     port.play(10);
     assert!(unlocks_within(&rig, SETTLE).is_empty());
-    assert!(rig.engine.sessions()[0].dropped_frames > 0);
+    // Frame counters are published once per second.
+    eventually("lost frames", || {
+        rig.engine.sessions()[0].dropped_frames > 0
+    });
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn ports_over_the_limit_wait_for_their_turn() {
     let last = first.split_off(16);
     drop(first);
     eventually("the others", || last.iter().all(FakePort::attached));
-    assert_eq!(rig.engine.sessions().len(), 4);
+    eventually("4 sessions", || rig.engine.sessions().len() == 4);
 }
 
 #[test]
@@ -167,9 +167,8 @@ fn a_leftover_reader_flag_is_cleared() {
 fn a_silent_port_is_reported_until_it_goes_on() {
     let rig = Rig::new();
     let mut port = FakePort::new(&rig.dir.ports());
-    port.wait_attached();
+    let usual = rig.wait_state(SessionState::Active).message;
     port.play(5);
-    let usual = rig.engine.sessions()[0].message.clone();
     assert!(usual.is_some(), "one achievement has no memory here");
     let silent = rig.wait("silence", |e| match e {
         EngineEvent::SessionUpdated(s) if s.message != usual => Some(s.clone()),
@@ -329,10 +328,14 @@ fn ordinary_playlists_and_gdi_files_are_read() {
         "900150983cd24fb0d6963f7d28e17f72"
     );
 
-    // Far enough to look inside the track, which is not a real one.
-    file("track 03.bin", &[0; 2352 * 20]);
+    // A disc that says it is a Dreamcast one but names no program: only reading the third
+    // track gets as far as that.
+    let mut track = vec![0; 2352 * 20];
+    track[16..272].fill(b' ');
+    track[16..32].copy_from_slice(b"SEGA SEGAKATANA ");
+    file("track 03.bin", &track);
     let tracks =
         b"3\n1 0 4 2352 a.bin 0\n2 600 0 2352 b.raw 0\n3 45000 4 2352 \"track 03.bin\" 0\n";
     let error = hash_rom(40, &file("game.gdi", tracks)).unwrap_err();
-    assert!(error.to_string().contains("Not a Dreamcast CD"), "{error}");
+    assert!(error.to_string().contains("IP.BIN"), "{error}");
 }
