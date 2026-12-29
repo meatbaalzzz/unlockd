@@ -8,7 +8,7 @@ pkgrel=1
 pkgdesc='RetroAchievements for native PC ports (binary release)'
 arch=('x86_64')
 url='https://github.com/meatbaalzzz/unlockd'
-license=('GPL-3.0-only')
+license=('GPL-3.0-only' 'LicenseRef-GSAP-Standard')
 depends=(
   'cairo'
   'gcc-libs'

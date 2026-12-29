@@ -69,4 +69,5 @@ Also leave out ROMs, extracted game data, and logos or art that belong to somebo
 ## Licence
 
 Your contribution is published under the licence of the folder it is in: MIT for `port-sdk/`
-and the adapters in `integrations/`, GPL-3.0 for everything else.
+and the adapters in `integrations/`, GPL-3.0 with the
+[GSAP exception](LICENSE-EXCEPTION.md) for everything else.

@@ -20,6 +20,6 @@ for size in 32 128 256 512; do
     install -Dm644 "$icons/$size.png" "$usr/share/icons/hicolor/${size}x$size/apps/$id.png"
 done
 install -Dm644 "$icons/icon.svg" "$usr/share/icons/hicolor/scalable/apps/$id.svg"
-install -Dm644 LICENSE -t "$usr/share/licenses/unlockd"
+install -Dm644 LICENSE LICENSE-EXCEPTION.md -t "$usr/share/licenses/unlockd"
 install -Dm644 crates/rcheevos-sys/vendor/rcheevos/LICENSE \
     "$usr/share/licenses/unlockd/LICENSE.rcheevos"

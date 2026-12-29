@@ -5,6 +5,7 @@ pkgbase = unlockd-git
 	url = https://github.com/meatbaalzzz/unlockd
 	arch = x86_64
 	license = GPL-3.0-only
+	license = LicenseRef-GSAP-Standard
 	makedepends = cargo
 	makedepends = git
 	makedepends = nodejs
