@@ -29,6 +29,7 @@ export const es: Copy = {
   },
   hero: {
     h1: "Logros para los juegos que salieron del emulador.",
+    lead: "Conecta tu cuenta de RetroAchievements con los recomps y decomps de PC, en Linux.",
     caption: "¡Haz click y juega!",
     done: "Los cinco. No hay más nivel, así que ahí dentro solo quedan las vistas.",
     region: "Nivel jugable. Pulsa Intro para jugar y Escape para parar.",

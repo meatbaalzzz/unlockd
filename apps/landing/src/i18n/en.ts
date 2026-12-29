@@ -27,6 +27,7 @@ export const en = {
   },
   hero: {
     h1: "Achievements for games that left the emulator.",
+    lead: "Connect your RetroAchievements account to PC recomps and decomps, on Linux.",
     caption: "Click and play!",
     done: "All five. That is the whole level, so the only thing left in there is the view.",
     region: "Playable level. Press Enter to play and Escape to stop.",

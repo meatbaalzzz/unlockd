@@ -11,14 +11,14 @@ interface ToastCopy {
 const COPY: Record<Lang, ToastCopy> = {
   en: {
     achievement: "Achievement unlocked",
-    mastery: "Set mastered",
+    mastery: "Set completed",
     connected: "Connected",
     point: "point",
     points: "points",
   },
   es: {
     achievement: "Logro desbloqueado",
-    mastery: "Set dominado",
+    mastery: "Set completado",
     connected: "Conectado",
     point: "punto",
     points: "puntos",

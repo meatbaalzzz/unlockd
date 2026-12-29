@@ -1,0 +1,129 @@
+.onboarding {
+  display: grid;
+  grid-template-columns: minmax(360px, 5fr) 7fr;
+  height: 100%;
+}
+
+.onboarding__side {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 24px;
+  min-height: 0;
+  padding: 36px clamp(32px, 4vw, 72px) 32px;
+  overflow-y: auto;
+}
+
+@media (max-height: 660px) {
+  .onboarding__side {
+    gap: 12px;
+    padding-block: 24px 16px;
+  }
+
+  .onboarding__text {
+    gap: 12px;
+  }
+
+  .onboarding__text .form {
+    gap: 14px;
+    margin-top: 4px;
+  }
+}
+
+.onboarding__text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 16px;
+  max-width: 500px;
+}
+
+.onboarding__text h1 {
+  font-size: clamp(24px, 2.5vw, 40px);
+  outline: 0;
+}
+
+.onboarding__text > p {
+  color: var(--muted);
+}
+
+.onboarding__text .form {
+  margin-top: 12px;
+}
+
+.onboarding__text > .onboarding__step {
+  font-size: var(--text-14);
+}
+
+.onboarding__text > .onboarding__who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.onboarding__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 500px;
+}
+
+.onboarding__foot > :only-child {
+  margin-left: auto;
+}
+
+.onboarding__stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden auto;
+  --ground: var(--panel);
+  background: var(--panel);
+}
+
+/* Bleeds off three sides: a wall is bigger than what you see of it. */
+.badgewall {
+  position: absolute;
+  top: -40px;
+  left: 32px;
+  display: grid;
+  grid-template-columns: repeat(7, clamp(96px, 11.5vw, 220px));
+  gap: clamp(10px, 1.1vw, 20px);
+}
+
+.badgewall > .u-badge {
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.onboarding__games {
+  padding: 36px clamp(24px, 3vw, 56px) 0;
+}
+
+.onboarding__games--manual {
+  padding-bottom: 36px;
+  display: grid;
+  align-content: center;
+  gap: 32px;
+  max-width: 640px;
+  min-height: 100%;
+  margin-inline: auto;
+}
+
+.onboarding__games--manual .notice {
+  background: var(--raised);
+}
+
+
+
+.onboarding__toast {
+  display: grid;
+  align-content: center;
+  gap: 28px;
+  min-height: 100%;
+  max-width: 900px;
+  margin-inline: auto;
+  padding: 32px clamp(24px, 3vw, 56px);
+}
