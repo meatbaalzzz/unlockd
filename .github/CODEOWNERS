@@ -1,0 +1,5 @@
+# Every change needs the maintainer's review.
+# To delegate a folder later, add a line below. The last match wins, so name the maintainer
+# too if either of you may approve it. The person needs write access to the repository:
+#   /apps/landing/ @meatbaalzzz @trusted-person
+* @meatbaalzzz
