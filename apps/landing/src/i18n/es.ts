@@ -23,15 +23,13 @@ export const es: Copy = {
   },
   cta: {
     repo: "Síguelo en GitHub",
-    repoNote: "Desarrollo temprano. Todavía no hay nada que descargar.",
     download: "Descargar Unlockd",
     downloadNote: "Solo Linux. Versión temprana: tendrá asperezas.",
     play: "Jugar al nivel",
   },
   hero: {
     h1: "Logros para los juegos que salieron del emulador.",
-    lead: "Has encontrado un port nativo de un juego que te sabes de memoria. Va en panorámico, a los hercios de tu monitor, y no tiene ni idea de que existe tu cuenta de RetroAchievements. Unlockd es una app pequeña para Linux que los presenta.",
-    caption: "Esto es un nivel, no un vídeo. Sus cinco logros están enterrados justo debajo de donde se consiguen. El primero lo ponemos nosotros.",
+    caption: "¡Haz click y juega!",
     done: "Los cinco. No hay más nivel, así que ahí dentro solo quedan las vistas.",
     region: "Nivel jugable. Pulsa Intro para jugar y Escape para parar.",
     start: "Jugar",
@@ -45,7 +43,7 @@ export const es: Copy = {
     count: "conseguidos",
   },
   themes: {
-    h2: "Lo vas a ver muchas veces, así que elige bien",
+    h2: "Elige cómo quieres ver tus logros",
     lead: "Unlockd trae seis avisos. Cada uno se acuerda de un salón distinto. Lo que corre en esta página es el código de la app: tal como cae aquí, cae encima de tu juego.",
     theme: "Aviso",
     position: "Esquina",
@@ -55,15 +53,12 @@ export const es: Copy = {
     },
     opacity: "Opacidad del fondo",
     sound: "Sonido",
-    soundNote: "Apagado hasta que lo pidas",
     fire: "Enséñamelo otra vez",
-    wallTitle: "O elige qué acabas de hacer",
-    wall: "Veintinueve logros que dibujamos para esto. No existen en ningún otro sitio y no valen nada, cosa que nunca ha frenado a nadie.",
     wallLabel: "Logros de ejemplo. Las flechas mueven la selección, Intro consigue uno.",
   },
   how: {
-    h2: "Un frame, del juego a tu cuenta",
-    lead: "Esto pasa sesenta veces por segundo. Tú no haces nada.",
+    h2: "Pero... ¿Cómo funciona?",
+    lead: "Un frame, del juego a tu cuenta.",
     steps: [
       {
         title: "El port comparte su memoria",
@@ -101,7 +96,7 @@ export const es: Copy = {
       ["cartridge", "next", "Ports de SNES hechos con snesrecomp", "El primer runtime al que apuntamos. Sin terminar."],
       ["boss-door", "no", "Hardcore y marcadores", "Solo modo casual. No hay ningún interruptor escondido."],
     ],
-    honest: "Dicho claro: un port tiene que admitir el contrato para que Unlockd pueda hacer algo con él, y ningún port publicado lo admite aún. En eso estamos.",
+    honest: "Unlockd funciona en cuanto un port adopta el contrato de memoria. Estamos empezando, así que si mantienes un port —o quieres proponer tu favorito— este es el mejor momento para sumarte y ayudar a darle soporte.",
   },
   ports: {
     h2: "¿Mantienes un port? Esto es todo",
@@ -119,12 +114,6 @@ export const es: Copy = {
     cost: [
       ["Si Unlockd no está", "Publicar es una sola escritura atómica. Los búferes de frames no ocupan memoria. Si la apertura falla recibes NULL, todas las llamadas lo aceptan y el juego sigue."],
       ["Si está", "Un memcpy de tus regiones y una llamada al sistema por frame. Nunca nos espera."],
-    ],
-    careTitle: "Dónde se tropieza",
-    care: [
-      "Las direcciones son las del mapa plano de RetroAchievements para esa consola, no las del bus.",
-      "Publica una vez por frame emulado, no por frame dibujado. Deja fuera el rebobinado y el run-ahead.",
-      "Un decomp no tiene RAM de consola que compartir. Hay que reconstruir la disposición original desde tus structs, y eso solo puedes hacerlo tú.",
     ],
     contract: "Leer el contrato",
     sdk: "Ver la cabecera",

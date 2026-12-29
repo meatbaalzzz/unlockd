@@ -21,15 +21,13 @@ export const en = {
   },
   cta: {
     repo: "Follow it on GitHub",
-    repoNote: "Early development. There is no release to download yet.",
     download: "Download Unlockd",
     downloadNote: "Linux only. Early release: expect rough edges.",
     play: "Play the level",
   },
   hero: {
     h1: "Achievements for games that left the emulator.",
-    lead: "You found a native PC port of a game you know by heart. It runs in widescreen, at your monitor's refresh rate, and it has no idea your RetroAchievements account exists. Unlockd is a small Linux app that introduces them.",
-    caption: "This is a level, not a video. Its five achievements are buried under the spots where you earn them. The first one is on us.",
+    caption: "Click and play!",
     done: "All five. That is the whole level, so the only thing left in there is the view.",
     region: "Playable level. Press Enter to play and Escape to stop.",
     start: "Play",
@@ -43,7 +41,7 @@ export const en = {
     count: "earned",
   },
   themes: {
-    h2: "You will see this a lot, so pick a good one",
+    h2: "Pick how your achievements pop up",
     lead: "Six notifications come with Unlockd. Each one remembers a different living room. This is the app's own code running in the page, so what lands here is what lands on top of your game.",
     theme: "Notification",
     position: "Corner",
@@ -53,15 +51,12 @@ export const en = {
     },
     opacity: "Background opacity",
     sound: "Sound",
-    soundNote: "Off unless you ask",
     fire: "Show it again",
-    wallTitle: "Or choose what you just did",
-    wall: "Twenty-nine achievements we drew for this. They exist nowhere else and they are worth nothing, which has never stopped anyone.",
     wallLabel: "Example achievements. Arrow keys move between them, Enter earns one.",
   },
   how: {
-    h2: "One frame, from the game to your account",
-    lead: "Sixty times a second, this happens. You do none of it.",
+    h2: "Wait... how does it work?",
+    lead: "One frame, from the game to your account.",
     steps: [
       {
         title: "The port shares its memory",
@@ -99,7 +94,7 @@ export const en = {
       ["cartridge", "next", "SNES ports built on snesrecomp", "The first runtime we are aiming at. Not done."],
       ["boss-door", "no", "Hardcore and leaderboards", "Casual mode only. There is no hidden switch."],
     ],
-    honest: "Put plainly: a port has to support the contract before Unlockd can do anything with it, and no released port does yet. That is the part we are working on.",
+    honest: "Unlockd works as soon as a port adopts the memory contract. We are just getting started, so if you maintain a port—or want to suggest your favourite—now is the best time to jump in and help bring support to it.",
   },
   ports: {
     h2: "Do you maintain a port? This is all of it",
@@ -117,12 +112,6 @@ export const en = {
     cost: [
       ["When Unlockd is not there", "A publish is one atomic store. The frame buffers take no memory. If opening fails you get NULL, every call accepts it, and the game carries on."],
       ["When it is", "One memcpy of your regions and one system call per frame. It never waits for us."],
-    ],
-    careTitle: "Where people will trip",
-    care: [
-      "Addresses are RetroAchievements' own flat map for the console, not the console's bus.",
-      "Publish once per emulated frame, not per rendered one. Leave out rewind and run-ahead.",
-      "Decomps have no console RAM to share. You would rebuild the original layout from your own structs, and only you can do that.",
     ],
     contract: "Read the contract",
     sdk: "Get the header",
