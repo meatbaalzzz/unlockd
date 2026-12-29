@@ -21,6 +21,13 @@ window.getComputedStyle = (element, pseudo) =>
       return typeof value === "function" ? value.bind(style) : value;
     },
   });
+// jsdom has no layout, so everything looks hidden. GSAP lifts hidden elements out of the page to
+// measure them, and what is focused inside loses the focus in the middle of a word.
+Object.defineProperty(HTMLElement.prototype, "offsetParent", {
+  get(this: HTMLElement) {
+    return this.parentElement;
+  },
+});
 Element.prototype.scrollTo = () => {};
 Element.prototype.scrollIntoView = () => {};
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
