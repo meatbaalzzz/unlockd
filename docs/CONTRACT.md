@@ -44,8 +44,8 @@ network, never waits for Unlockd, and pays almost nothing when Unlockd is not at
 
 `ra_address` is an address in RetroAchievements' own flat map for that console, e.g. SNES
 work RAM at `0x000000` and cartridge RAM at `0x020000`. Bytes are in the order that map
-expects. The exact order for consoles with wide words, N64 above all, is still to be checked
-against rcheevos and must be settled here before the first such port.
+expects. For the N64 that is how emulators keep RDRAM: 32-bit words in the computer's own
+little-endian order, so the console's byte `a` is at `a ^ 3`. N64ModernRuntime keeps it like that too.
 
 ## Slots
 
