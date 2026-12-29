@@ -57,7 +57,9 @@ jobs:
         run: make -C port-sdk/demo CFLAGS='-O2 -Werror'
       - name: Integration adapters
         if: hashFiles('port-sdk/unlockd_port.h') != '' && hashFiles('integrations/snesrecomp/Makefile') != ''
-        run: make -C integrations/snesrecomp test
+        run: |
+          make -C integrations/snesrecomp test
+          make -C integrations/n64recomp GAME=sm64 test
 
   web:
     runs-on: ubuntu-latest

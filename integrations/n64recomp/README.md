@@ -7,7 +7,7 @@ calls a small native library, which publishes the console's RAM.
 
 | Game | Folder | State |
 |---|---|---|
-| [Super Mario 64: Recompiled](https://github.com/n64hub/super-mario-64-recomp) | `sm64` | Tested with a stand-in for the runtime, not yet with the game |
+| [Super Mario 64: Recompiled](https://github.com/n64hub/super-mario-64-recomp) | `sm64` | Works with v0.1.16 on Linux and a simulated RetroAchievements server |
 
 ## Build
 
