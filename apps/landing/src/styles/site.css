@@ -99,12 +99,14 @@ main:focus { outline: none; }
 .level { order: 2; grid-column: full; min-inline-size: 0; }
 .hero__caption { order: 3; grid-column: main; }
 .hero__side { order: 4; padding-block-start: 28px; }
+.hero__lead { order: 1; padding-block-end: 28px; max-inline-size: 38ch; font-size: 1.125rem; line-height: 1.45; }
 .hero__actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .hero__note { margin-block-start: 12px; color: var(--muted); font-size: var(--text-14); }
 @media (min-width: 640px) { .hero__title { font-size: var(--text-64); padding-block-start: 108px; } }
 @media (min-width: 1024px) {
-  .hero__title { font-size: 3.25rem; grid-column: main-start / mid; padding-block: 124px 4px; align-self: end; }
-  .hero__side { order: 1; grid-column: mid / main-end; padding: 116px 0 4px 40px; align-self: end; }
+  .hero__title { font-size: 3.25rem; grid-column: main-start / mid; grid-row: 1 / span 2; padding-block: 124px 4px; align-self: end; }
+  .hero__lead { grid-column: mid / main-end; grid-row: 1; padding: 116px 0 20px 40px; align-self: end; }
+  .hero__side { order: 1; grid-column: mid / main-end; grid-row: 2; padding: 0 0 4px 40px; }
 }
 @media (min-width: 1280px) { .hero__title { font-size: var(--text-64); } }
 @media (min-width: 1681px) {
