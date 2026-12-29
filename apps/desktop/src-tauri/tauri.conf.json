@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Unlockd",
+  "mainBinaryName": "unlockd-app",
+  "identifier": "io.github.meatbaalzzz.unlockd",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5318",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": {
+        "default-src": "'none'",
+        "script-src": "'self'",
+        "style-src": "'self'",
+        "font-src": "'self' data:",
+        "img-src": "'self' data: https://media.retroachievements.org https://cdn2.steamgriddb.com",
+        "connect-src": "ipc: http://ipc.localhost",
+        "base-uri": "'none'",
+        "form-action": "'none'",
+        "frame-ancestors": "'none'"
+      },
+      "capabilities": ["main", "overlay"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["appimage"],
+    "category": "Game",
+    "shortDescription": "Achievements for games that left the emulator",
+    "icon": [
+      "../../../packages/ui/assets/icon/32.png",
+      "../../../packages/ui/assets/icon/128.png",
+      "../../../packages/ui/assets/icon/256.png",
+      "../../../packages/ui/assets/icon/512.png"
+    ]
+  }
+}

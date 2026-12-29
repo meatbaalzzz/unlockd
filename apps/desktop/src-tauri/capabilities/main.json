@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The main window: the daemon, file pickers and two kinds of link",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-connect",
+    "allow-retry",
+    "allow-rpc",
+    "allow-pick",
+    "allow-open-link",
+    "allow-copy-text"
+  ]
+}
