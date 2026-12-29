@@ -18,6 +18,8 @@ pub enum Support {
     Ready,
     Waiting,
     Unsupported,
+    /// The console is not known, so nothing can be promised.
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -289,6 +291,9 @@ pub struct Status {
     pub account: Option<Account>,
     pub sessions: Vec<Session>,
     pub server: ServerState,
+    /// Problems the user should know about, such as a damaged file that was set aside.
+    #[serde(default)]
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

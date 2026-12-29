@@ -1,0 +1,142 @@
+//! HTTP client and the server state derived from it.
+
+use std::sync::Mutex;
+use std::sync::mpsc::Sender;
+use std::time::Duration;
+
+use unlockd_types::ServerState;
+use ureq::Agent;
+
+use crate::rc::{Request, Response, user_agent_clause};
+use crate::{EngineError, EngineEvent};
+
+const DEFAULT_HOST: &str = "https://retroachievements.org";
+const MAX_BODY: u64 = 32 * 1024 * 1024;
+
+pub struct Http {
+    agent: Agent,
+    pub host: String,
+    server: Mutex<ServerState>,
+    events: Sender<EngineEvent>,
+}
+
+/// Tokens travel in every request, so plain HTTP is only for a server on this machine.
+fn check_host(host: &str) -> Result<(), EngineError> {
+    if host.starts_with("https://") {
+        return Ok(());
+    }
+    let authority = host.strip_prefix("http://").unwrap_or("");
+    let name = match authority.rsplit_once(':') {
+        Some((name, port)) if port.parse::<u16>().is_ok() => name,
+        _ => authority,
+    };
+    if matches!(name, "127.0.0.1" | "localhost" | "[::1]") {
+        return Ok(());
+    }
+    Err(EngineError::Unsupported(
+        "the server address must use https".into(),
+    ))
+}
+
+impl Http {
+    pub fn new(
+        host: Option<&str>,
+        user_agent: &str,
+        events: Sender<EngineEvent>,
+    ) -> Result<Http, EngineError> {
+        let host = host.unwrap_or(DEFAULT_HOST).trim_end_matches('/');
+        check_host(host)?;
+        let secure = host.starts_with("https://");
+        let mut config = Agent::config_builder()
+            .user_agent(format!("{user_agent} {}", user_agent_clause()))
+            .https_only(secure)
+            .http_status_as_error(false)
+            // A redirected POST would lose its body or hand the token to another host.
+            .max_redirects(0)
+            .max_redirects_will_error(false)
+            .timeout_connect(Some(Duration::from_secs(10)))
+            .timeout_global(Some(Duration::from_secs(30)));
+        if !secure {
+            config = config.proxy(None);
+        }
+        Ok(Http {
+            agent: config.build().into(),
+            host: host.to_owned(),
+            server: Mutex::new(ServerState::Unknown),
+            events,
+        })
+    }
+
+    pub fn send(&self, request: Request) -> Response {
+        let response = self.exchange(request).unwrap_or_else(|e| Response {
+            status: 0,
+            body: describe(&e).into(),
+        });
+        self.report(match response.status {
+            0 | 502..=504 | 520..=525 => ServerState::Offline,
+            _ => ServerState::Online,
+        });
+        response
+    }
+
+    fn exchange(&self, request: Request) -> Result<Response, ureq::Error> {
+        let mut answer = self
+            .agent
+            .post(&request.url)
+            .content_type(&request.content_type)
+            .send(&request.body)?;
+        let body = answer
+            .body_mut()
+            .with_config()
+            .limit(MAX_BODY)
+            .read_to_vec()?;
+        Ok(Response {
+            status: answer.status().as_u16(),
+            body,
+        })
+    }
+
+    fn report(&self, state: ServerState) {
+        let mut current = self.server.lock().unwrap();
+        if *current != state {
+            *current = state;
+            let _ = self.events.send(EngineEvent::Server(state));
+        }
+    }
+}
+
+/// Fixed wording, so nothing from the exchange can leak into messages or logs.
+fn describe(e: &ureq::Error) -> &'static str {
+    match e {
+        ureq::Error::Timeout(_) => "The server took too long to answer",
+        ureq::Error::HostNotFound => "Could not find the server",
+        ureq::Error::Rustls(_) | ureq::Error::Tls(_) => "Could not open a secure connection",
+        _ => "Could not reach the server",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_host;
+
+    #[test]
+    fn plain_http_is_only_for_this_machine() {
+        for ok in [
+            "https://retroachievements.org",
+            "http://127.0.0.1:8099",
+            "http://localhost",
+            "http://[::1]:80",
+        ] {
+            assert!(check_host(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "http://retroachievements.org",
+            "http://127.0.0.1.evil.example",
+            "http://127.0.0.1:80@evil.example",
+            "retroachievements.org",
+            "",
+        ] {
+            assert!(check_host(bad).is_err(), "{bad}");
+        }
+    }
+}

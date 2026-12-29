@@ -1,0 +1,33 @@
+[package]
+name = "unlockd"
+description = "Background daemon and command line client for Unlockd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "unlockd_daemon"
+
+[[bin]]
+name = "unlockd"
+path = "src/main.rs"
+
+[[bin]]
+name = "unlockctl"
+path = "src/bin/unlockctl.rs"
+
+[dependencies]
+rustix = { version = "1", features = ["event", "fs", "net", "process", "rand", "termios"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+signal-hook = { version = "0.4", default-features = false, features = ["iterator"] }
+unlockd-engine = { path = "../unlockd-engine" }
+unlockd-types = { path = "../unlockd-types" }
+
+[dev-dependencies]
+rustix = { version = "1", features = ["process"] }
+unlockd-engine = { path = "../unlockd-engine", features = ["mock"] }
+
+[lints]
+workspace = true
