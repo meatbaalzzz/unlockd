@@ -387,11 +387,11 @@ fn notify(toast: &Toast) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::process::test_dir;
+    use crate::process::{TestDir, test_dir};
     use std::fs;
 
     /// An overlay that records each start and then does what the test asks for.
-    fn fixture(name: &str, script: &str) -> (Config, PathBuf) {
+    fn fixture(name: &str, script: &str) -> (Config, PathBuf, TestDir) {
         let dir = test_dir(name);
         let program = dir.join("overlay");
         let log = dir.join("starts");
@@ -410,7 +410,7 @@ mod tests {
             retry: Duration::from_secs(60),
             startup: Duration::from_secs(60),
         };
-        (config, log)
+        (config, log, dir)
     }
 
     fn supervisor(config: Config) -> (Supervisor, Receiver<Msg>) {
@@ -447,7 +447,7 @@ mod tests {
 
     #[test]
     fn one_overlay_serves_all_sessions_and_stops_after_the_last() {
-        let (config, log) = fixture("overlay-life", "exec sleep 30");
+        let (config, log, _dir) = fixture("overlay-life", "exec sleep 30");
         let (mut s, rx) = supervisor(config);
         s.handle(Msg::Sessions(1));
         s.handle(Msg::Sessions(2));
@@ -463,7 +463,7 @@ mod tests {
 
     #[test]
     fn a_session_during_shutdown_gets_a_new_overlay_only_after_the_old_one_ended() {
-        let (config, log) = fixture("overlay-race", "exec sleep 30");
+        let (config, log, _dir) = fixture("overlay-race", "exec sleep 30");
         let (mut s, rx) = supervisor(config);
         s.handle(Msg::Sessions(1));
         let first = s.child.as_ref().unwrap().group;
@@ -482,7 +482,7 @@ mod tests {
 
     #[test]
     fn a_crashing_overlay_is_not_restarted_in_a_loop() {
-        let (config, log) = fixture("overlay-crash", "exit 1");
+        let (config, log, _dir) = fixture("overlay-crash", "exit 1");
         let (mut s, rx) = supervisor(config);
         s.handle(Msg::Sessions(1));
         pump(&mut s, &rx, |s| s.child.is_none());
@@ -494,7 +494,7 @@ mod tests {
 
     #[test]
     fn status_three_means_unsupported_until_the_next_session() {
-        let (config, log) = fixture("overlay-status3", "exit 3");
+        let (config, log, _dir) = fixture("overlay-status3", "exit 3");
         let (mut s, rx) = supervisor(config);
         s.handle(Msg::Sessions(1));
         pump(&mut s, &rx, |s| s.child.is_none());
@@ -509,7 +509,7 @@ mod tests {
 
     #[test]
     fn nothing_starts_while_disabled_and_disabling_stops_it() {
-        let (config, log) = fixture("overlay-off", "exec sleep 30");
+        let (config, log, _dir) = fixture("overlay-off", "exec sleep 30");
         let (mut s, rx) = supervisor(config);
         s.handle(Msg::Enabled(false));
         s.handle(Msg::Sessions(1));

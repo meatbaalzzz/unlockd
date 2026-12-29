@@ -123,7 +123,7 @@ mod tests {
         let dir = test_dir("watch");
         let (tx, rx) = channel();
         let w = Watcher::start(move || tx.send(()).unwrap()).unwrap();
-        w.set(Some(dir.clone()));
+        w.set(Some(dir.to_path_buf()));
         std::thread::sleep(Duration::from_millis(100));
         fs::write(dir.join("account.json"), "x").unwrap();
         assert_eq!(rx.recv_timeout(SETTLE * 2), Err(RecvTimeoutError::Timeout));

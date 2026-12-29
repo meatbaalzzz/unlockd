@@ -77,12 +77,30 @@ fn parse_env(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// A folder for one test, removed when it goes out of scope, also when the test fails.
 #[cfg(test)]
-pub fn test_dir(name: &str) -> std::path::PathBuf {
+pub struct TestDir(std::path::PathBuf);
+
+#[cfg(test)]
+impl std::ops::Deref for TestDir {
+    type Target = std::path::Path;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+#[cfg(test)]
+impl Drop for TestDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[cfg(test)]
+pub fn test_dir(name: &str) -> TestDir {
     let dir = env::temp_dir().join(format!("unlockd-test-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    dir
+    TestDir(dir)
 }
 
 #[cfg(test)]

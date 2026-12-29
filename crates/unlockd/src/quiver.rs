@@ -346,12 +346,12 @@ fn strings(v: &Value) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::process::test_dir;
+    use crate::process::{TestDir, test_dir};
     use serde_json::json;
     use std::os::unix::fs::PermissionsExt;
 
     struct Fixture {
-        dir: PathBuf,
+        dir: TestDir,
         installs: Value,
         catalog: Value,
     }

@@ -271,7 +271,7 @@ fn reply(id: &Value, result: ApiResult<Value>) -> Arc<str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::process::test_dir;
+    use crate::process::{TestDir, test_dir};
     use std::path::PathBuf;
 
     struct Echo(Arc<Hub>);
@@ -290,14 +290,15 @@ mod tests {
         }
     }
 
-    fn start(name: &str) -> (PathBuf, Arc<Hub>) {
-        let path = test_dir(name).join("s");
+    fn start(name: &str) -> (PathBuf, Arc<Hub>, TestDir) {
+        let dir = test_dir(name);
+        let path = dir.join("s");
         let listener = bind(&path).unwrap();
         let hub = Arc::new(Hub::default());
         let handler = Arc::new(Echo(hub.clone()));
         let h = hub.clone();
         spawn_thread("serve", move || serve(&listener, &h, &handler)).unwrap();
-        (path, hub)
+        (path, hub, dir)
     }
 
     struct Client(BufReader<UnixStream>);
@@ -328,7 +329,7 @@ mod tests {
 
     #[test]
     fn answers_and_survives_garbage() {
-        let (path, _) = start("server-basic");
+        let (path, _hub, _dir) = start("server-basic");
         let mode = fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
         let mut c = Client::new(&path);
@@ -346,7 +347,7 @@ mod tests {
 
     #[test]
     fn a_request_without_a_newline_is_still_answered_after_a_half_close() {
-        let (path, hub) = start("server-half");
+        let (path, hub, _dir) = start("server-half");
         let mut c = Client::new(&path);
         c.send(b"{\"id\":1,\"method\":\"echo\"}");
         c.0.get_ref().shutdown(Shutdown::Write).unwrap();
@@ -356,7 +357,7 @@ mod tests {
 
     #[test]
     fn bad_clients_do_not_disturb_the_others() {
-        let (path, hub) = start("server-bad");
+        let (path, hub, _dir) = start("server-bad");
         let mut good = Client::new(&path);
         let mut big = Client::new(&path);
         // The daemon may hang up before everything is written.
@@ -373,7 +374,7 @@ mod tests {
 
     #[test]
     fn a_subscriber_that_stops_reading_is_dropped_without_delay() {
-        let (path, hub) = start("server-slow");
+        let (path, hub, _dir) = start("server-slow");
         let mut slow = Client::new(&path);
         let mut fast = Client::new(&path);
         for c in [&mut slow, &mut fast] {
@@ -392,7 +393,7 @@ mod tests {
 
     #[test]
     fn closing_delivers_queued_messages_first() {
-        let (path, hub) = start("server-close");
+        let (path, hub, _dir) = start("server-close");
         let mut c = Client::new(&path);
         c.send(b"{\"method\":\"subscribe\"}\n");
         c.line();
@@ -404,7 +405,7 @@ mod tests {
 
     #[test]
     fn the_number_of_clients_is_limited() {
-        let (path, _) = start("server-many");
+        let (path, _hub, _dir) = start("server-many");
         let mut clients: Vec<_> = (0..MAX_CLIENTS).map(|_| Client::new(&path)).collect();
         clients[MAX_CLIENTS - 1].send(b"{\"id\":1,\"method\":\"echo\"}\n");
         assert_eq!(clients[MAX_CLIENTS - 1].line()["id"], 1);

@@ -22,20 +22,22 @@ struct World {
     dir: PathBuf,
     server: MockServer,
     daemon: Option<Child>,
+    /// Extra environment for the daemon.
+    env: Vec<(&'static str, PathBuf)>,
 }
 
 impl World {
     fn new(name: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("unlockd-it-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        for sub in ["bin", "home", "roms"] {
-            fs::create_dir_all(dir.join(sub)).unwrap();
-        }
         let w = Self {
             dir,
             server: MockServer::start(0, vec![mock::demo_game()]).unwrap(),
             daemon: None,
+            env: Vec::new(),
         };
+        for sub in ["bin", "home", "roms"] {
+            fs::create_dir_all(w.path(sub)).unwrap();
+        }
         w.script("bin/notify-send", "echo \"$@\" >> \"$HOME/notifications\"");
         w.script(
             "bin/systemctl",
@@ -91,7 +93,13 @@ impl World {
             .append(true)
             .open(self.path("log"))
             .unwrap();
-        self.daemon = Some(self.command(DAEMON).stderr(log).spawn().unwrap());
+        self.daemon = Some(
+            self.command(DAEMON)
+                .envs(self.env.clone())
+                .stderr(log)
+                .spawn()
+                .unwrap(),
+        );
         wait_for("the socket", || {
             UnixStream::connect(self.path("run/daemon.sock")).is_ok()
         });
@@ -168,8 +176,13 @@ impl Drop for World {
         }
         if std::thread::panicking() {
             eprintln!("daemon log:\n{}", self.read("log"));
-        } else {
-            let _ = fs::remove_dir_all(&self.dir);
+        }
+        // A fake that is still exiting may add a file while the folder is being removed.
+        for _ in 0..50 {
+            if fs::remove_dir_all(&self.dir).is_ok() || !self.dir.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
         }
     }
 }
@@ -464,14 +477,14 @@ fn an_unknown_port_joins_the_library_and_notifications_replace_the_overlay() {
         w.read("home/notifications").contains("Out the Door")
     });
     assert_eq!(w.read("home/overlay"), "start\n");
-    // This port unlocks something at once. "Connected" comes first or not at all.
-    let late = c
+    // This port unlocks something within a second, and "connected" still comes first.
+    let toasts: Vec<_> = c
         .events
         .iter()
         .filter(|e| e["event"] == "overlay.toast")
-        .skip(1)
-        .any(|e| e["data"]["kind"] == "connected");
-    assert!(!late);
+        .map(|e| &e["data"]["kind"])
+        .collect();
+    assert_eq!(toasts, ["connected", "achievement"]);
     let games = c.ok("library.list", json!({}));
     assert_eq!(games[0]["ra"]["title"], "Demo Quest");
     assert_eq!(games[0]["support"], "ready");
@@ -794,6 +807,60 @@ fn autostart_writes_and_enables_a_user_unit() {
         state(false)
     );
     assert!(!w.path("home/config/systemd/user/unlockd.service").exists());
+}
+
+#[test]
+fn autostart_from_an_appimage_starts_the_appimage() {
+    let mut w = World::new("appimage");
+    let image = w.script("roms/My 100% Unlockd.AppImage", "exit 0");
+    let mounted = Path::new(DAEMON).parent().unwrap();
+    w.env = vec![("APPIMAGE", image.clone()), ("APPDIR", mounted.into())];
+    w.start();
+    let mut c = w.client();
+    let state = |enabled: bool| json!({"enabled": enabled, "supported": true});
+    let unit = |w: &World| w.read("home/config/systemd/user/unlockd.service");
+    let line = |p: &Path| format!("ExecStart=\"{}\" daemon\n", p.display()).replace('%', "%%");
+    assert_eq!(c.ok("autostart.set", json!({"enabled": true})), state(true));
+    assert!(unit(&w).contains(&line(&image)), "{}", unit(&w));
+
+    // Moved: systemd still calls the unit enabled, but it can no longer start.
+    let moved = w.path("home/Unlockd.AppImage");
+    fs::rename(&image, &moved).unwrap();
+    assert_eq!(c.ok("autostart.get", json!({})), state(false));
+    let e = c.error("autostart.set", json!({"enabled": true}));
+    assert_eq!(e, "not_found", "this daemon only knows the old place");
+
+    // Opened again from the new place.
+    w.stop();
+    w.env[0].1 = moved.clone();
+    w.start();
+    let mut c = w.client();
+    assert_eq!(c.ok("autostart.get", json!({})), state(false));
+    assert_eq!(c.ok("autostart.set", json!({"enabled": true})), state(true));
+    assert!(unit(&w).contains(&line(&moved)), "{}", unit(&w));
+
+    // A unit that cannot start can still be turned off.
+    fs::remove_file(&moved).unwrap();
+    assert_eq!(
+        c.ok("autostart.set", json!({"enabled": false})),
+        state(false)
+    );
+    assert_eq!(unit(&w), "");
+    assert!(!w.path("home/enabled").exists());
+}
+
+#[test]
+fn variables_of_another_appimage_are_ignored() {
+    let mut w = World::new("foreign-appimage");
+    let launcher = w.script("roms/Launcher.AppImage", "exit 0");
+    w.env = vec![("APPIMAGE", launcher), ("APPDIR", w.path("bin"))];
+    w.start();
+    w.client().ok("autostart.set", json!({"enabled": true}));
+    let unit = w.read("home/config/systemd/user/unlockd.service");
+    assert!(
+        unit.contains(&format!("ExecStart=\"{DAEMON}\"\n")),
+        "{unit}"
+    );
 }
 
 #[test]
