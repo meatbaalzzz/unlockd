@@ -86,7 +86,25 @@ parte del anterior y se fusionan en orden.
 | 5. Beta pública | User-Agent registrado, AUR, medición de fiabilidad | Misma partida en emulador y en Unlockd, mismos logros |
 | 6. Expansión | N64ModernRuntime, psxrecomp, ports de Windows con Proton, extensión de GNOME, Flatpak | Por definir según adopción |
 
-## 5. Riesgos vivos
+## 5. Publicación y gobierno
+
+Coste total: 0. Todo sale del propio repositorio, sin constructores web, anuncios ni rastreadores.
+
+| Qué | Dónde | Cuándo |
+|---|---|---|
+| Landing | GitHub Pages, `meatbaalzzz.github.io/unlockd`, publicada por GitHub Actions desde `main` | Fase 3 |
+| Descargas (AppImage y sumas SHA-256) | GitHub Releases, generadas al crear una etiqueta `v*` | Fase 4 |
+| Arch Linux | AUR: `unlockd-bin` (binario) y `unlockd-git` (código) | Fase 5, con el User-Agent ya registrado |
+| Flatpak | Flathub | Fase 6 |
+
+Un dominio propio es lo único que costaría dinero. Es opcional y se puede añadir después.
+
+**Jerarquía.** Cualquiera puede abrir issues, hacer un fork y proponer un PR. Solo el
+mantenedor aprueba y fusiona en `main`. `CODEOWNERS` le asigna todas las revisiones, y más
+adelante permite delegar carpetas concretas en colaboradores de confianza. Nadie, tampoco
+el mantenedor, escribe directamente en `main`: todo entra por PR con la CI en verde.
+
+## 6. Riesgos vivos
 
 | Riesgo | Respuesta |
 |---|---|
