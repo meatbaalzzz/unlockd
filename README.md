@@ -25,7 +25,8 @@ A port has to support the contract to work, so if you maintain one, start with
 
 ## License
 
-GPL-3.0. The port SDK in `port-sdk/` is MIT so any port can embed it.
+GPL-3.0, with an [exception](LICENSE-EXCEPTION.md) that allows combining it with the GSAP
+animation library. The port SDK in `port-sdk/` is MIT so any port can embed it.
 
 Unlockd is an independent project. It is not affiliated with or endorsed by
 RetroAchievements or any console or game publisher.
