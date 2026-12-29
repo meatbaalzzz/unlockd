@@ -1,0 +1,19 @@
+[manifest]
+id = "unlockd"
+version = "0.1.0"
+display_name = "Unlockd"
+short_description = "RetroAchievements through Unlockd."
+description = """
+Lets Unlockd see the game's memory, so that it can tell when you earn an achievement. \
+It changes nothing in the game, uses no network and does nothing while Unlockd is not running."""
+authors = [ "Unlockd contributors" ]
+game_id = "sm64"
+minimum_recomp_version = "0.1.12"
+native_libraries = [ { name = "unlockd_sm64", funcs = ["unlockd_n64_frame"] } ]
+
+[inputs]
+elf_path = "../build/sm64/mod.elf"
+mod_filename = "unlockd"
+func_reference_syms_file = "../build/sm64/syms.toml"
+data_reference_syms_files = []
+additional_files = []

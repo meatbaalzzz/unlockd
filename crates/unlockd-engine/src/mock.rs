@@ -426,6 +426,44 @@ fn sets(game: &MockGame, base: &str) -> Value {
 
 /// The made-up SNES game `port-sdk/demo` plays. Its script earns all five achievements in
 /// 720 frames.
+/// Super Mario 64 (USA), with invented achievements that its title screen earns by itself: left
+/// alone, it plays demos of the levels.
+pub fn mario_game() -> MockGame {
+    let achievement = |id, title: &str, description: &str, trigger: &str| MockAchievement {
+        id,
+        title: title.into(),
+        description: description.into(),
+        points: 5,
+        trigger: trigger.into(),
+        kind: None,
+        rarity: 50.0,
+    };
+    MockGame {
+        id: 9002,
+        console_id: 2,
+        title: "Super Mario 64".into(),
+        hashes: vec!["20b854b239203baf6c961b850a4a51a2".into()],
+        achievements: vec![
+            // gGlobalTimer, 32 bits.
+            achievement(201, "Ten Seconds In", "Let the game run", "0xX32d5d4>=300"),
+            // gCurrLevelNum, 16 bits.
+            achievement(
+                202,
+                "Somewhere Else",
+                "Enter a level",
+                "0x 32ddfa>1_d0x 32ddfa<=1",
+            ),
+            // gMarioStates[0].action is a single jump.
+            achievement(
+                203,
+                "Wahoo",
+                "Jump",
+                "0xX33b17c=50333824_d0xX33b17c!=50333824",
+            ),
+        ],
+    }
+}
+
 pub fn demo_game() -> MockGame {
     let achievement =
         |id, title: &str, description: &str, points, trigger: &str, kind| MockAchievement {
