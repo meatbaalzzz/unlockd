@@ -1,0 +1,368 @@
+//! Wire types of the daemon protocol. `docs/IPC.md` is the source of truth.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Account {
+    pub username: String,
+    pub display_name: String,
+    pub avatar_url: Option<String>,
+    pub points: u32,
+    pub softcore_points: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Support {
+    Live,
+    Ready,
+    Waiting,
+    Unsupported,
+    /// The console is not known, so nothing can be promised.
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RomStatus {
+    Matched,
+    Unmatched,
+    Missing,
+    Unverified,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rom {
+    pub path: String,
+    pub hash: Option<String>,
+    pub status: RomStatus,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RaGame {
+    pub game_id: u32,
+    pub title: String,
+    pub icon_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Recomp,
+    Decomp,
+    Port,
+    #[default]
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Console {
+    pub id: u32,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    Quiver,
+    Manual,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Runner {
+    #[default]
+    Native,
+    Proton,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Art {
+    pub capsule: Option<String>,
+    pub hero: Option<String>,
+    pub logo: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Game {
+    pub id: String,
+    pub name: String,
+    pub project: Option<String>,
+    pub kind: Kind,
+    pub console: Option<Console>,
+    pub source: Source,
+    pub port_id: Option<String>,
+    pub executable: Option<String>,
+    pub runner: Runner,
+    pub rom: Option<Rom>,
+    pub ra: Option<RaGame>,
+    pub support: Support,
+    pub art: Art,
+    /// Milliseconds since the Unix epoch.
+    pub last_played: Option<i64>,
+    /// Seconds.
+    pub play_time: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AchievementType {
+    Progression,
+    Win,
+    Missable,
+}
+
+/// Display data only. Trigger logic must never be added here.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Achievement {
+    pub id: u32,
+    pub title: String,
+    pub description: String,
+    pub points: u32,
+    pub badge_url: String,
+    pub badge_locked_url: String,
+    pub unlocked: bool,
+    pub unlocked_at: Option<i64>,
+    pub rarity: Option<f32>,
+    #[serde(rename = "type")]
+    pub kind: Option<AchievementType>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AchievementSet {
+    pub ra: RaGame,
+    pub achievements: Vec<Achievement>,
+    pub total_points: u32,
+    pub earned_points: u32,
+    pub unlocked: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionState {
+    Identifying,
+    Loading,
+    Active,
+    NoSet,
+    NotLoggedIn,
+    Error,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Session {
+    pub id: String,
+    pub game: Option<Game>,
+    pub port_name: String,
+    pub port_version: String,
+    pub state: SessionState,
+    pub message: Option<String>,
+    pub ra: Option<RaGame>,
+    pub frames: u64,
+    pub dropped_frames: u64,
+    pub unlocked: u32,
+    pub total: u32,
+    pub started_at: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Corner {
+    TopLeft,
+    TopCenter,
+    TopRight,
+    BottomLeft,
+    BottomCenter,
+    BottomRight,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ToastTheme {
+    Unlockd,
+    Trophy,
+    Super16,
+    Dmg,
+    Cart64,
+    Arcade,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    System,
+    En,
+    Es,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Appearance {
+    System,
+    Graphite,
+    Bone,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OverlaySettings {
+    pub enabled: bool,
+    pub position: Corner,
+    pub theme: ToastTheme,
+    pub opacity: f32,
+    pub scale: f32,
+    pub duration_ms: u32,
+    pub sound: bool,
+}
+
+impl Default for OverlaySettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            position: Corner::TopRight,
+            theme: ToastTheme::Unlockd,
+            opacity: 0.95,
+            scale: 1.0,
+            duration_ms: 5000,
+            sound: true,
+        }
+    }
+}
+
+impl OverlaySettings {
+    /// Forces every number into its documented range.
+    pub fn clamp(&mut self) {
+        let fix =
+            |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
+        self.opacity = fix(self.opacity, 0.3, 1.0, 0.95);
+        self.scale = fix(self.scale, 0.75, 1.5, 1.0);
+        self.duration_ms = self.duration_ms.clamp(2000, 10_000);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct QuiverSettings {
+    pub path: Option<String>,
+    pub auto_sync: bool,
+}
+
+impl Default for QuiverSettings {
+    fn default() -> Self {
+        Self {
+            path: None,
+            auto_sync: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub language: Language,
+    pub appearance: Appearance,
+    pub overlay: OverlaySettings,
+    pub quiver: QuiverSettings,
+    pub onboarded: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            language: Language::System,
+            appearance: Appearance::Graphite,
+            overlay: OverlaySettings::default(),
+            quiver: QuiverSettings::default(),
+            onboarded: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ServerState {
+    Online,
+    Offline,
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Status {
+    pub version: String,
+    pub account: Option<Account>,
+    pub sessions: Vec<Session>,
+    pub server: ServerState,
+    /// Problems the user should know about, such as a damaged file that was set aside.
+    #[serde(default)]
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuiverGame {
+    pub id: String,
+    pub name: String,
+    pub project: Option<String>,
+    pub kind: Kind,
+    pub console: Option<Console>,
+    pub installed: bool,
+    pub rom_path: Option<String>,
+    pub art: Art,
+    pub already_added: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ToastKind {
+    Achievement,
+    Mastery,
+    Connected,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Toast {
+    pub kind: ToastKind,
+    pub title: String,
+    pub description: String,
+    pub points: Option<u32>,
+    pub badge_url: Option<String>,
+    pub game: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn enums_use_the_documented_spelling() {
+        assert_eq!(
+            serde_json::to_string(&Corner::TopRight).unwrap(),
+            "\"top-right\""
+        );
+        assert_eq!(
+            serde_json::to_string(&ToastTheme::Cart64).unwrap(),
+            "\"cart64\""
+        );
+        assert_eq!(
+            serde_json::to_string(&SessionState::NotLoggedIn).unwrap(),
+            "\"not_logged_in\""
+        );
+    }
+
+    #[test]
+    fn partial_settings_fall_back_to_defaults() {
+        let s: Settings = serde_json::from_str(r#"{"overlay":{"theme":"dmg"}}"#).unwrap();
+        assert_eq!(s.overlay.theme, ToastTheme::Dmg);
+        assert_eq!(s.overlay.position, Corner::TopRight);
+    }
+
+    #[test]
+    fn overlay_numbers_are_clamped() {
+        let mut o = OverlaySettings {
+            opacity: f32::NAN,
+            scale: 9.0,
+            duration_ms: 1,
+            ..Default::default()
+        };
+        o.clamp();
+        assert_eq!((o.opacity, o.scale, o.duration_ms), (0.95, 1.5, 2000));
+    }
+}

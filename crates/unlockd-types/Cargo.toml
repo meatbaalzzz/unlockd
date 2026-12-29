@@ -1,0 +1,15 @@
+[package]
+name = "unlockd-types"
+description = "Types shared by the Unlockd engine, daemon and clients (see docs/IPC.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

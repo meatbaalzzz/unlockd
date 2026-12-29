@@ -17,13 +17,14 @@ type Support =
   | "live"         // a port is connected right now
   | "ready"        // this port has connected before
   | "waiting"      // RetroAchievements covers the console, the port does not speak the contract yet
-  | "unsupported"; // RetroAchievements has no sets for this console
+  | "unsupported"  // RetroAchievements has no sets for this console
+  | "unknown";     // the console is not known
 type Rom = { path: string; hash: string | null; status: "matched" | "unmatched" | "missing" | "unverified" };
 type RaGame = { game_id: number; title: string; icon_url: string | null };
 type Game = {
   id: string; name: string; project: string | null;
   kind: "recomp" | "decomp" | "port" | "unknown";
-  console: { id: number; name: string } | null;
+  console: { id: number; name: string } | null;     // id 0: RetroAchievements has no id for it
   source: "quiver" | "manual";
   port_id: string | null;
   executable: string | null; runner: "native" | "proton";
@@ -42,7 +43,7 @@ type ToastTheme = "unlockd" | "trophy" | "super16" | "dmg" | "cart64" | "arcade"
 type Settings = { language: "system" | "en" | "es"; appearance: "system" | "graphite" | "bone";
   overlay: { enabled: boolean; position: Corner; theme: ToastTheme; opacity: number /* 0.3..1 */; scale: number /* 0.75..1.5 */; duration_ms: number /* 2000..10000 */; sound: boolean };
   quiver: { path: string | null; auto_sync: boolean }; onboarded: boolean };
-type Status = { version: string; account: Account | null; sessions: Session[]; server: "online" | "offline" | "unknown" };
+type Status = { version: string; account: Account | null; sessions: Session[]; server: "online" | "offline" | "unknown"; warnings: string[] };
 type QuiverGame = { id: string; name: string; project: string | null; kind: Game["kind"]; console: Game["console"]; installed: boolean; rom_path: string | null; art: Game["art"]; already_added: boolean };
 type Toast = { kind: "achievement" | "mastery" | "connected"; title: string; description: string; points: number | null; badge_url: string | null; game: string | null };
 ```
@@ -70,7 +71,7 @@ type Toast = { kind: "achievement" | "mastery" | "connected"; title: string; des
 
 ## Events
 
-`session.started`, `session.updated` (at most 1/s), `session.ended` carry a `Session`.
+`session.started`, `session.updated` (at once for state and unlocks, at most 1/s for frame counters), `session.ended` carry a `Session`.
 `achievement.unlocked` carries `{session_id, achievement, game}`. `overlay.toast` carries a
 `Toast` and is the only event the overlay renders. `settings.changed`, `library.changed`,
 `account.changed` and `server.changed` carry the new value.
