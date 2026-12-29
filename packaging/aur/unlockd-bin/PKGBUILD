@@ -1,0 +1,34 @@
+# Maintainer: meatbaalzzz
+# packaging/aur/update-bin.sh fills in pkgver and the checksum. All zeros means "not yet",
+# and makepkg refuses to build it.
+
+pkgname=unlockd-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='RetroAchievements for native PC ports (binary release)'
+arch=('x86_64')
+url='https://github.com/meatbaalzzz/unlockd'
+license=('GPL-3.0-only' 'LicenseRef-GSAP-Standard')
+depends=(
+  'cairo'
+  'gcc-libs'
+  'gdk-pixbuf2'
+  'glib2'
+  'glibc'
+  'gtk-layer-shell' # opened at run time by the overlay
+  'gtk3'
+  'hicolor-icon-theme'
+  'libsoup3'
+  'webkit2gtk-4.1'
+  'xdg-utils' # opens links from the app
+)
+optdepends=('libnotify: notifications on desktops without layer shell, such as GNOME')
+provides=('unlockd')
+conflicts=('unlockd')
+options=('!strip' '!debug')
+source=("$url/releases/download/v$pkgver/unlockd-$pkgver-x86_64-linux.tar.gz")
+sha256sums=('0000000000000000000000000000000000000000000000000000000000000000')
+
+package() {
+  cp -a --no-preserve=ownership "unlockd-$pkgver-x86_64-linux/usr" "$pkgdir"
+}

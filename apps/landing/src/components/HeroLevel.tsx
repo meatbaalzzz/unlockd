@@ -34,9 +34,11 @@ const FULL_AT = 1.08;
 export default function HeroLevel({ lang, copy }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const sparks = useRef<HTMLDivElement>(null);
   const stage = useRef<ToastStageHandle>(null);
   const input = useRef<Input>({ left: false, right: false, jump: false });
   const controls = useRef({ play: () => {}, stop: () => {} });
+  const lastSpark = useRef(0);
   const [earned, setEarned] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -234,6 +236,37 @@ export default function HeroLevel({ lang, copy }: Props) {
     };
   }, [lang]);
 
+  const spawnSparks = (event: React.PointerEvent, count: number) => {
+    if (playing || event.pointerType !== "mouse") return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const layer = sparks.current;
+    const box = root.current;
+    if (!layer || !box) return;
+    const now = performance.now();
+    if (count === 2 && now - lastSpark.current < 42) return;
+    lastSpark.current = now;
+    const rect = box.getBoundingClientRect();
+    const baseX = event.clientX - rect.left;
+    const baseY = event.clientY - rect.top;
+    const tones = ["gold", "signal", "cream"] as const;
+    for (let i = 0; i < count; i++) {
+      const spark = document.createElement("i");
+      spark.className = "level__spark";
+      spark.dataset["shape"] = Math.random() > 0.45 ? "cross" : "dot";
+      spark.dataset["tone"] = tones[Math.floor(Math.random() * tones.length)];
+      const x = Math.round((baseX + (Math.random() - 0.5) * 24) / 3) * 3;
+      const y = Math.round((baseY + (Math.random() - 0.5) * 24) / 3) * 3;
+      const dx = Math.round((Math.random() - 0.5) * 30 / 3) * 3;
+      const dy = Math.round((-12 - Math.random() * 24) / 3) * 3;
+      spark.style.left = `${x}px`;
+      spark.style.top = `${y}px`;
+      spark.style.setProperty("--dx", `${dx}px`);
+      spark.style.setProperty("--dy", `${dy}px`);
+      spark.addEventListener("animationend", () => spark.remove(), { once: true });
+      layer.appendChild(spark);
+    }
+  };
+
   const press = (key: keyof Input, down: boolean) => { input.current = { ...input.current, [key]: down }; };
   const hold = (key: keyof Input) => ({
     onPointerDown: (event: React.PointerEvent) => { event.preventDefault(); event.stopPropagation(); press(key, true); },
@@ -254,6 +287,8 @@ export default function HeroLevel({ lang, copy }: Props) {
         role="application"
         aria-label={copy.region}
         tabIndex={0}
+        onPointerEnter={(event) => spawnSparks(event, 4)}
+        onPointerMove={(event) => spawnSparks(event, 2)}
         onClick={() => controls.current.play()}
         onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) controls.current.stop(); }}
         onKeyDown={(event) => {
@@ -274,6 +309,7 @@ export default function HeroLevel({ lang, copy }: Props) {
         }}
       >
         <canvas ref={canvas} className="level__canvas" aria-hidden="true" />
+        <div ref={sparks} className="level__sparks" aria-hidden="true" />
         <div className="level__toasts" aria-hidden={!touched}>
           <ToastStage
             ref={stage}

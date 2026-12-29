@@ -6,6 +6,9 @@ export default defineConfig({
   site: "https://meatbaalzzz.github.io",
   base: "/unlockd",
   trailingSlash: "always",
+  build: {
+    inlineStylesheets: "always",
+  },
   integrations: [
     react(),
     sitemap({

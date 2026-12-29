@@ -127,7 +127,6 @@ export default function ThemeLab({ lang, copy }: Props) {
         />
         <Switch
           label={copy.sound}
-          description={copy.soundNote}
           checked={sound}
           onCheckedChange={(on) => { setSound(on); if (on) show(); }}
         />
@@ -179,10 +178,6 @@ function BadgeWall({ lang, copy, onEarn }: Props & { onEarn: (badge: BadgeData, 
   const last = getBadge("nothing-left");
   return (
     <div className="wall js-only">
-      <div className="wall__head">
-        <h3>{copy.wallTitle}</h3>
-        <p>{copy.wall}</p>
-      </div>
       <div className="wall__grid" role="group" aria-label={copy.wallLabel} ref={grid} onKeyDown={move}>
         {WALL.map((badge, i) => (
           <button

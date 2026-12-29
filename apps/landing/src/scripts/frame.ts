@@ -1,6 +1,3 @@
-import { unlockTimeline } from "@unlockd/ui";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { AT, onFrame } from "../level/ram";
 
 const section = document.querySelector<HTMLElement>("[data-journey]");
@@ -32,7 +29,12 @@ function mirror(root: HTMLElement): void {
 }
 
 /** One frame rides the rail as you read. The page scrolls as it always does. */
-function travel(root: HTMLElement): void {
+async function travel(root: HTMLElement): Promise<void> {
+  const [{ unlockTimeline }, { gsap }, { ScrollTrigger }] = await Promise.all([
+    import("@unlockd/ui"),
+    import("gsap"),
+    import("gsap/ScrollTrigger"),
+  ]);
   gsap.registerPlugin(ScrollTrigger);
   gsap.matchMedia().add("(prefers-reduced-motion: no-preference)", () => {
     const rail = root.querySelector<HTMLElement>("[data-rail]");
@@ -74,5 +76,10 @@ function travel(root: HTMLElement): void {
 
 if (section) {
   mirror(section);
-  travel(section);
+  const observer = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    void travel(section);
+  }, { rootMargin: "400px 0px" });
+  observer.observe(section);
 }

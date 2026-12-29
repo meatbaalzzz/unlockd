@@ -7,7 +7,10 @@ loader, `.natvis` files and the clang module map.
 Changed, each place marked "Unlockd":
 - src/rhash/cdreader.c, cdreader_open_gdi_track: a .gdi file with a long sector
   size, or without the requested track, wrote past `sector_size` and `mode`, and
-  a short last line was read past its end. Can be dropped once upstream bounds
-  them.
+  a short last line was read past its end.
+- src/rhash/hash.c, rc_path_compare_extension: a playlist entry shorter than an
+  extension, such as `/a`, was read before its start.
+
+They can be dropped once upstream checks these lengths.
 
 Other defects of this version are avoided from shim/shim.c instead.

@@ -1,6 +1,6 @@
 //! HTTP client and the server state derived from it.
 
-use std::io::Read;
+use std::io::{ErrorKind, Read};
 use std::sync::Mutex;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
@@ -8,7 +8,7 @@ use std::time::Duration;
 use unlockd_types::ServerState;
 use ureq::Agent;
 
-use crate::rc::{Request, Response, user_agent_clause};
+use crate::rc::{Request, Response, user_agent_clause, wipe};
 use crate::{EngineError, EngineEvent};
 
 const DEFAULT_HOST: &str = "https://retroachievements.org";
@@ -74,8 +74,8 @@ impl Http {
             // maintenance page. Taking it for no answer keeps its text out of everything and
             // makes rcheevos send unlocks again instead of giving them up.
             Ok(response) if response.is_json() => response,
-            Ok(_) => Response::new(0, "The server sent an unexpected answer".into()),
-            Err(e) => Response::new(0, describe(&e).into()),
+            Ok(_) => Response::new(0, b"The server sent an unexpected answer"),
+            Err(e) => Response::new(0, describe(&e).as_bytes()),
         };
         self.report(match response.status {
             0 | 502..=504 | 520..=525 => ServerState::Offline,
@@ -90,16 +90,20 @@ impl Http {
             .post(&request.url)
             .content_type(&request.content_type)
             .send(&request.body)?;
-        // Reserving the announced length saves copies, which would stay in freed memory.
-        let announced = answer.body().content_length().unwrap_or(0).min(MAX_BODY) as usize;
-        let mut body = Vec::with_capacity(announced + 1);
-        answer
-            .body_mut()
-            .with_config()
-            .limit(MAX_BODY)
-            .reader()
-            .read_to_end(&mut body)?;
-        Ok(Response::new(answer.status().as_u16(), body))
+        let announced = answer.body().content_length().unwrap_or(0).min(MAX_BODY);
+        let mut response = Response::with_capacity(answer.status().as_u16(), announced as usize);
+        let mut reader = answer.body_mut().with_config().limit(MAX_BODY).reader();
+        let mut piece = [0; 16 * 1024];
+        let result = loop {
+            match reader.read(&mut piece) {
+                Ok(0) => break Ok(response),
+                Ok(n) => response.append(&piece[..n]),
+                Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                Err(e) => break Err(e.into()),
+            }
+        };
+        wipe(&mut piece);
+        result
     }
 
     fn report(&self, state: ServerState) {

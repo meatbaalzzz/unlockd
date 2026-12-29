@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.meatbaalzzz.unlockd</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Unlockd</name>
+  <summary>RetroAchievements for native PC ports</summary>
+  <summary xml:lang="es">RetroAchievements para ports nativos de PC</summary>
+  <developer id="io.github.meatbaalzzz">
+    <name>Unlockd contributors</name>
+  </developer>
+  <description>
+    <p>Unlockd connects one RetroAchievements account to your recomps and decomps. Log in once, link your games and play. When you earn an achievement, it appears on top of the game.</p>
+    <p xml:lang="es">Unlockd conecta una cuenta de RetroAchievements con tus recomps y decomps. Inicia sesión una vez, enlaza tus juegos y juega. Cuando consigues un logro, aparece sobre el juego.</p>
+    <p>A port has to share its memory with Unlockd to work. Unlockd is alpha software, supports casual mode only and does not provide games or ROMs.</p>
+    <p xml:lang="es">Un port tiene que compartir su memoria con Unlockd para funcionar. Unlockd está en fase alfa, solo admite el modo casual y no proporciona juegos ni ROM.</p>
+    <p>Unlockd is an independent project. It is not affiliated with or endorsed by RetroAchievements or any console or game publisher.</p>
+    <p xml:lang="es">Unlockd es un proyecto independiente. No está afiliado a RetroAchievements ni a ningún fabricante de consolas o editor de juegos, ni cuenta con su respaldo.</p>
+  </description>
+  <launchable type="desktop-id">io.github.meatbaalzzz.unlockd.desktop</launchable>
+  <icon type="stock">io.github.meatbaalzzz.unlockd</icon>
+  <categories>
+    <category>Game</category>
+  </categories>
+  <url type="homepage">https://meatbaalzzz.github.io/unlockd/</url>
+  <url type="bugtracker">https://github.com/meatbaalzzz/unlockd/issues</url>
+  <url type="vcs-browser">https://github.com/meatbaalzzz/unlockd</url>
+  <url type="contribute">https://github.com/meatbaalzzz/unlockd/blob/main/CONTRIBUTING.md</url>
+  <provides>
+    <binary>unlockd-app</binary>
+    <binary>unlockctl</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>

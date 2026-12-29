@@ -337,7 +337,7 @@ int rc_path_compare_extension(const char* path, const char* ext)
   size_t path_len = strlen(path);
   size_t ext_len = strlen(ext);
   const char* ptr = path + path_len - ext_len;
-  if (ptr[-1] != '.')
+  if (path_len <= ext_len || ptr[-1] != '.') /* Unlockd: the length was not checked */
     return 0;
 
   if (memcmp(ptr, ext, ext_len) == 0)

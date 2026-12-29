@@ -15,7 +15,7 @@ const other: Lang = lang === "en" ? "es" : "en";
 
 const cta = DOWNLOAD_URL
   ? { href: DOWNLOAD_URL, label: copy.cta.download, note: copy.cta.downloadNote }
-  : { href: REPO, label: copy.cta.repo, note: copy.cta.repoNote };
+  : { href: REPO, label: copy.cta.repo, note: null };
 
 const ram = [...sample()].map((byte) => byte.toString(16).padStart(2, "0"));
 const mimic = getBadge("mimic");
@@ -76,14 +76,13 @@ const mark = {
   <div class="hero">
     <h1 class="hero__title">{copy.hero.h1}</h1>
     <div class="hero__side">
-      <p class="hero__lead">{copy.hero.lead}</p>
       <div class="hero__actions">
         <a class="u-button" data-variant="primary" data-size="lg" href={cta.href}><span class="u-button__label">{cta.label}</span><i class="veil" data-veil aria-hidden="true"></i></a>
         <button class="u-button js-only" data-variant="secondary" data-size="lg" type="button" data-play><span class="u-button__label">{copy.cta.play}</span></button>
       </div>
-      <p class="hero__note">{cta.note}</p>
+      {cta.note && <p class="hero__note">{cta.note}</p>}
     </div>
-    <HeroLevel client:load lang={lang} copy={copy.hero} />
+    <HeroLevel client:idle lang={lang} copy={copy.hero} />
   </div>
 
     <section id="notifications" class="themes wrap" aria-labelledby="themes-title">
@@ -192,10 +191,6 @@ const mark = {
         <dl class="ports__cost">
           {copy.ports.cost.map(([when, what]) => <div><dt>{when}</dt><dd>{what}</dd></div>)}
         </dl>
-        <div class="ports__care">
-          <h3>{copy.ports.careTitle}</h3>
-          <ul>{copy.ports.care.map((item) => <li>{item}</li>)}</ul>
-        </div>
         <p class="ports__links">
           <a class="u-button" data-variant="secondary" data-size="lg" href={CONTRACT}><span class="u-button__label">{copy.ports.contract}</span></a>
           <a class="u-button" data-variant="secondary" data-size="lg" href={SDK}><span class="u-button__label">{copy.ports.sdk}</span></a>

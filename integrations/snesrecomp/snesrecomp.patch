@@ -1,0 +1,66 @@
+diff --git a/runner/runner.cmake b/runner/runner.cmake
+index afce40d..02026f1 100644
+--- a/runner/runner.cmake
++++ b/runner/runner.cmake
+@@ -1174,2 +1174,5 @@ endfunction()
+ 
++set(SNESRECOMP_UNLOCKD_DIR "" CACHE PATH
++    "Folder with unlockd_snes.c, unlockd_snes.h and unlockd_port.h; empty leaves Unlockd out")
++
+ function(snesrecomp_target_desktop_host target)
+@@ -1201,2 +1204,7 @@ function(snesrecomp_target_desktop_host target)
+         ${SNESRECOMP_RUNNER_ROOT}/src/desktop)
++    if(SNESRECOMP_UNLOCKD_DIR)
++        target_sources(${target} PRIVATE "${SNESRECOMP_UNLOCKD_DIR}/unlockd_snes.c")
++        target_include_directories(${target} PRIVATE "${SNESRECOMP_UNLOCKD_DIR}")
++        target_compile_definitions(${target} PRIVATE SNESRECOMP_UNLOCKD=1)
++    endif()
+     snesrecomp_target_desktop_config(${target})
+diff --git a/runner/src/desktop/host_main.c b/runner/src/desktop/host_main.c
+index 1c3b3fa..f042a5c 100644
+--- a/runner/src/desktop/host_main.c
++++ b/runner/src/desktop/host_main.c
+@@ -113,2 +113,5 @@ static void StandardReviewPresented(void);
+ #include "snes_runahead.h"
++#if SNESRECOMP_UNLOCKD
++#include "unlockd_snes.h"
++#endif
+ #if SNESRECOMP_TRACE
+@@ -5425,2 +5428,7 @@ static int desktop_main(const SnesDesktopHostGame *game, int argc, char **argv)
+   msu1_set_rom_path(rom_path_buf);
++#if SNESRECOMP_UNLOCKD
++  /* The image the guest runs: a patched game has its own hash. */
++  char unlockd_hash[33];
++  unlockd_snes_hash_rom(kRom, kRom_SIZE, unlockd_hash);
++#endif
+   Snes *snes = SnesInit(kRom, kRom_SIZE);
+@@ -5773,2 +5781,15 @@ static int desktop_main(const SnesDesktopHostGame *game, int argc, char **argv)
+   snes_savestate_menu_set_compose(ComposeStateThumbnail);
++#if SNESRECOMP_UNLOCKD
++  /* Not in netplay: rollback runs frames on predicted input. */
++  if (!g_netplay_session) {
++    const unlockd_snes_config unlockd = {
++      .port_id = game->game_id ? game->game_id : game->display_name,
++      .port_name = game->display_name, .port_version = game->build_version,
++      .rom_hash = unlockd_hash, .wram = g_ram,
++      .cart_ram = g_sram, .cart_ram_size = g_sram_size,
++    };
++    const char *reason = unlockd_snes_open(&unlockd);
++    host_report_breadcrumb("unlockd: %s", reason ? reason : "publishing");
++  }
++#endif
+   host_report_breadcrumb("entering main loop");
+@@ -6462,2 +6483,7 @@ static int desktop_main(const SnesDesktopHostGame *game, int argc, char **argv)
+     NoteStateFrame();
++#if SNESRECOMP_UNLOCKD
++    /* The raster pass above can run guest IRQ code that writes RAM, and run-ahead has
++     * already gone back to the real frame. */
++    unlockd_snes_frame(RtlStateGeneration());
++#endif
+     g_audio_producer_active = false;
+@@ -6647,2 +6673,5 @@ static int desktop_main(const SnesDesktopHostGame *game, int argc, char **argv)
+   snes_host_lobby_shutdown();
++#endif
++#if SNESRECOMP_UNLOCKD
++  unlockd_snes_close();
+ #endif
