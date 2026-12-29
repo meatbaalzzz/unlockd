@@ -1,0 +1,91 @@
+@layer unlockd.tokens, unlockd.base, unlockd.components;
+
+@layer unlockd.tokens {
+  :root {
+    --font-body: "Archivo Variable", "Archivo", system-ui, sans-serif;
+    --font-count: "Departure Mono", ui-monospace, monospace;
+
+    --text-12: 0.75rem;
+    --text-14: 0.875rem;
+    --text-16: 1rem;
+    --text-20: 1.25rem;
+    --text-28: 1.75rem;
+    --text-40: 2.5rem;
+    --text-64: 4rem;
+    --text-96: 6rem;
+
+    --leading-tight: 1.02;
+    --leading-heading: 1.15;
+    --leading-body: 1.5;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+    --space-24: 96px;
+
+    --radius-badge: 4px;
+    --radius-button: 6px;
+    --radius-cover: 6px;
+    --radius-panel: 10px;
+
+    --control-sm: 32px;
+    --control-md: 40px;
+    --control-lg: 48px;
+
+    --time-fast: 120ms;
+    --time-base: 200ms;
+    --ease-out: cubic-bezier(0.22, 0.8, 0.36, 1);
+  }
+
+  :root,
+  [data-appearance="graphite"] {
+    color-scheme: dark;
+    --bg: #14161b;
+    --panel: #1c1f27;
+    --raised: #262a34;
+    --line: #333846;
+    --text: #ece8df;
+    --muted: #9ba0ae;
+    --signal: #ff6b3d;
+    --on-signal: #1a0d07;
+    --live: #4ed08a;
+    --standby: #f2b84b;
+    --gold: #f4c34e;
+    --danger: #ff5c7a;
+    /* The same three hues for words and numbers. Bone needs them a step darker to reach AA. */
+    --live-text: #4ed08a;
+    --standby-text: #f2b84b;
+    --gold-text: #f4c34e;
+    /* Control outlines need 3:1 against every surface, which hairlines do not have. */
+    --edge: #737a8c;
+    --scrim: rgb(8 9 12 / 0.72);
+  }
+
+  [data-appearance="bone"] {
+    color-scheme: light;
+    --bg: #e9e6df;
+    --panel: #f4f2ed;
+    --raised: #ffffff;
+    --line: #cfcac0;
+    --text: #1b1d22;
+    --muted: #5c606b;
+    --signal: #c8401a;
+    --on-signal: #ffffff;
+    --live: #1c7f4c;
+    --standby: #9a6500;
+    --gold: #8f6400;
+    --danger: #b4213f;
+    --live-text: #1a7545;
+    --standby-text: #8d5c00;
+    --gold-text: #8a5f00;
+    --edge: #7d7b76;
+    --scrim: rgb(27 29 34 / 0.5);
+  }
+}

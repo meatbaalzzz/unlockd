@@ -1,0 +1,105 @@
+@layer unlockd.tokens, unlockd.base, unlockd.components;
+
+@layer unlockd.components {
+  .ut[data-theme="super16"] {
+    --halo-rgb: 11 13 42;
+    --halo-step: 1.5px;
+    font-family: var(--font-count);
+  }
+
+  .ut-s {
+    position: relative;
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    column-gap: 16px;
+    inline-size: 432px;
+    padding: 20px 40px 20px 22px;
+    color: #f7f5ff;
+  }
+
+  .ut-s__window {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Hard bands, the way a colour window was drawn: one flat shade every few scanlines. */
+  .ut-s__bg {
+    inset: 6px;
+    background: linear-gradient(
+      #3a4fc0 0 14%, #3344ad 14% 30%, #2c3a9a 30% 48%,
+      #253086 48% 66%, #1f2773 66% 84%, #191f61 84%
+    );
+  }
+
+  .ut-s__frame {
+    position: absolute;
+    inset: 0;
+    border: 8px solid transparent;
+    border-image-slice: 32;
+    border-image-width: 8px;
+    border-image-repeat: stretch;
+    image-rendering: pixelated;
+  }
+
+  .ut-s__badge {
+    position: relative;
+    align-self: start;
+    inline-size: 64px;
+    block-size: 64px;
+    outline: 2px solid #0b0d2a;
+    box-shadow: 0 0 0 4px #a9b4e6;
+  }
+
+  .ut-s__badge .u-badge {
+    border-radius: 0;
+  }
+
+  .ut-s__text {
+    position: relative;
+    display: grid;
+    align-content: start;
+    row-gap: 4px;
+    font-size: 16.5px;
+    line-height: 21px;
+  }
+
+  .ut-s__title,
+  .ut-s__desc,
+  .ut-s__points {
+    text-shadow: 1.5px 1.5px 0 #0b0d2a, var(--ut-halo);
+  }
+
+  .ut-s__title {
+    color: #ffe58a;
+  }
+
+  .ut-s__desc.ut-clamp {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .ut-s__points {
+    color: #a8f0c4;
+  }
+
+  .ut-s__cursor {
+    position: absolute;
+    right: 17px;
+    bottom: 16px;
+    inline-size: 14px;
+    block-size: 8px;
+    max-inline-size: none;
+  }
+
+  .ut[data-theme="super16"][data-kind="connected"] .ut-s {
+    inline-size: max-content;
+    min-inline-size: 260px;
+  }
+
+  .ut[data-theme="super16"][data-kind="mastery"] .ut-s__bg {
+    background: linear-gradient(
+      #b0452f 0 14%, #9c3a2c 14% 30%, #882f2a 30% 48%,
+      #742627 48% 66%, #611e25 66% 84%, #501822 84%
+    );
+  }
+}

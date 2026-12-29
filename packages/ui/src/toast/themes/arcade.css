@@ -1,0 +1,121 @@
+@layer unlockd.tokens, unlockd.base, unlockd.components;
+
+@layer unlockd.components {
+  .ut[data-theme="arcade"] {
+    --halo-rgb: 0 0 0;
+    --halo-step: 1.5px;
+    font-family: var(--font-count);
+  }
+
+  .ut-a {
+    position: relative;
+    inline-size: 430px;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .ut-a__tube {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    row-gap: 6px;
+    padding: 14px 30px 18px;
+  }
+
+  /* The glass bows outwards on every side. */
+  .ut-a__bg,
+  .ut-a__lines,
+  .ut-a__flash {
+    border-radius: 34px / 20px;
+  }
+
+  .ut-a__bg {
+    background: #07060c;
+    box-shadow: inset 0 0 0 2px #34313f;
+  }
+
+  .ut-a__row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    inline-size: 100%;
+    font-size: 14px;
+    line-height: 17px;
+  }
+
+  .ut-a__kind {
+    color: #ff5a5f;
+    text-align: start;
+    text-wrap: balance;
+  }
+
+  .ut-a__points {
+    color: #f8f4e6;
+    text-align: end;
+    word-spacing: 100vw;
+  }
+
+  .ut-a__badge {
+    inline-size: 64px;
+    block-size: 64px;
+  }
+
+  .ut-a__badge .u-badge {
+    border-radius: 0;
+  }
+
+  .ut-a__title {
+    position: relative;
+    color: #ffd23f;
+    font-size: 22px;
+    line-height: 25px;
+    letter-spacing: 3px;
+    text-wrap: balance;
+    /* Vertical strokes two pixels wide, horizontal ones one: the 8 by 8 cabinet letter. */
+    text-shadow: 2px 0 0 #ffd23f, var(--ut-halo);
+  }
+
+  .ut-a__desc {
+    position: relative;
+    color: #6fe3ff;
+    font-size: 14px;
+    line-height: 18px;
+    text-wrap: balance;
+  }
+
+  .ut-a__lines {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 0.26) 2px 3px);
+    pointer-events: none;
+  }
+
+  .ut-a__flash {
+    position: absolute;
+    inset: 0;
+    background: #dff3ff;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .ut-a__beam {
+    position: absolute;
+    inset-inline: 6px;
+    top: calc(50% - 2px);
+    block-size: 4px;
+    border-radius: 2px;
+    background: #f4fbff;
+    opacity: 0;
+  }
+
+  .ut[data-theme="arcade"][data-kind="connected"] .ut-a {
+    inline-size: 320px;
+  }
+
+  .ut[data-theme="arcade"][data-kind="mastery"] .ut-a__title {
+    color: #ff8bd0;
+    text-shadow: 2px 0 0 #ff8bd0, var(--ut-halo);
+  }
+}

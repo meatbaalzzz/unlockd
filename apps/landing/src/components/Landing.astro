@@ -1,0 +1,257 @@
+---
+import { Badge, getBadge, UnlockToast, Wordmark, toDataUri } from "@unlockd/ui";
+import { Code } from "astro:components";
+import { CONTRACT, DOWNLOAD_URL, ISSUES, REPO, SDK, type Lang } from "../config";
+import { asset, COPY, home } from "../i18n";
+import Base from "../layouts/Base.astro";
+import { AT, sample } from "../level/ram";
+import HeroLevel from "./HeroLevel.tsx";
+import ThemeLab from "./ThemeLab.tsx";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const copy = COPY[lang];
+const other: Lang = lang === "en" ? "es" : "en";
+
+const cta = DOWNLOAD_URL
+  ? { href: DOWNLOAD_URL, label: copy.cta.download, note: copy.cta.downloadNote }
+  : { href: REPO, label: copy.cta.repo, note: null };
+
+const ram = [...sample()].map((byte) => byte.toString(16).padStart(2, "0"));
+const mimic = getBadge("mimic");
+const toast = { kind: "achievement" as const, ...mimic[lang], points: mimic.points, badge_url: toDataUri(mimic), game: null };
+const queue = [106, 107, 108, 109, 110, 111, 112, 113];
+
+const c = copy.ports.comments;
+const code = `#define UNLOCKD_PORT_IMPLEMENTATION
+#include "unlockd_port.h"
+
+/* ${c.once} */
+static const unlockd_port_region regions[] = {
+    { 0x000000, 0x20000, wram },   /* ${c.wram} */
+    { 0x020000, 0x02000, sram },   /* ${c.sram} */
+};
+unlockd_port_config config = {0};
+config.console_id   = 3;              /* ${c.console} */
+config.port_id      = "my-game-recomp";
+config.port_name    = "My Game Recompiled";
+config.port_version = "1.2.0";
+config.regions      = regions;
+config.region_count = 2;
+
+unlockd_port *unlockd = unlockd_port_open(&config);
+
+/* ${c.frame} */
+unlockd_port_publish(unlockd);
+
+/* ${c.reset} */
+unlockd_port_notify_reset(unlockd);
+
+/* ${c.exit} */
+unlockd_port_close(unlockd);`;
+const calls = new Set(
+  code.split("\n").flatMap((line, i) => (/unlockd_port_(open|publish|notify_reset|close)\(/.test(line) ? [i + 1] : [])),
+);
+const mark = {
+  name: "calls",
+  line(node: { properties: Record<string, unknown> }, line: number) {
+    if (calls.has(line)) node.properties["data-call"] = "";
+  },
+};
+
+---
+<Base lang={lang} title={copy.meta.title} description={copy.meta.description}>
+  <a class="skip" href="#main">{copy.skip}</a>
+  <header class="top wrap">
+    <a class="top__home" href={home(lang)} aria-label={copy.nav.home}><Wordmark size={30} /><i class="veil veil--mark" data-veil aria-hidden="true"></i></a>
+    <nav class="top__nav" aria-label={copy.nav.label}>
+      <ul class="top__list">
+        {copy.nav.items.map(([href, label]) => <li><a href={href}>{label}</a></li>)}
+      </ul>
+    </nav>
+    <a class="top__lang" href={home(other)} hreflang={other} lang={other} aria-label={copy.nav.languageLabel}>{copy.nav.language}</a>
+  </header>
+
+  <main id="main" tabindex="-1">
+  <div class="hero">
+    <h1 class="hero__title">{copy.hero.h1}</h1>
+    <div class="hero__side">
+      <div class="hero__actions">
+        <a class="u-button" data-variant="primary" data-size="lg" href={cta.href}><span class="u-button__label">{cta.label}</span><i class="veil" data-veil aria-hidden="true"></i></a>
+        <button class="u-button js-only" data-variant="secondary" data-size="lg" type="button" data-play><span class="u-button__label">{copy.cta.play}</span></button>
+      </div>
+      {cta.note && <p class="hero__note">{cta.note}</p>}
+    </div>
+    <HeroLevel client:idle lang={lang} copy={copy.hero} />
+  </div>
+
+    <section id="notifications" class="themes wrap" aria-labelledby="themes-title">
+      <div class="themes__head">
+        <h2 id="themes-title">{copy.themes.h2}</h2>
+        <p>{copy.themes.lead}</p>
+      </div>
+      <ThemeLab client:visible={{ rootMargin: "300px" }} lang={lang} copy={copy.themes} />
+    </section>
+
+    <section id="how" class="how wrap" aria-labelledby="how-title" data-journey>
+      <div class="how__head">
+        <h2 id="how-title">{copy.how.h2}</h2>
+        <p>{copy.how.lead}</p>
+      </div>
+      <div class="how__track">
+        <div class="how__rail" data-rail aria-hidden="true">
+          <span class="how__fill" data-rail-fill></span>
+          <span class="how__packet" data-packet>
+            {Array.from({ length: 16 }, (_, i) => <i data-lit={i === 5 ? "" : undefined} />)}
+          </span>
+        </div>
+        <ol class="how__steps">
+          <li data-stop>
+            <span class="how__node" data-node aria-hidden="true"></span>
+            <div class="how__text"><h3>{copy.how.steps[0]?.title}</h3><p>{copy.how.steps[0]?.body}</p></div>
+            <figure class="how__figure">
+              <div class="dump u-count" role="img" aria-label={copy.how.ramLabel}>
+                {[0, 8, 16, 24].map((row) => (
+                  <div class="dump__row">
+                    <span class="dump__address">{`0x${row.toString(16).padStart(2, "0")}`}</span>
+                    {ram.slice(row, row + 8).map((byte, i) => (
+                      <span data-byte data-chest={row + i === AT.chest ? "" : undefined}>{byte}</span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <figcaption>{copy.how.ramCaption}</figcaption>
+            </figure>
+          </li>
+          <li data-stop>
+            <span class="how__node" data-node aria-hidden="true"></span>
+            <div class="how__text"><h3>{copy.how.steps[1]?.title}</h3><p>{copy.how.steps[1]?.body}</p></div>
+            <figure class="how__figure">
+              <div class="queue u-count" aria-hidden="true">
+                {queue.map((n) => <span data-hit={n === 110 ? "" : undefined}>{n}</span>)}
+              </div>
+              <dl class="check">
+                <dt>{copy.how.byte}</dt>
+                <dd class="u-count">{copy.how.was} <b>00</b></dd>
+                <dd class="u-count check__now">{copy.how.is} <b>01</b></dd>
+              </dl>
+              <p class="check__result">{copy.how.result}</p>
+              <figcaption>{copy.how.slots}</figcaption>
+            </figure>
+          </li>
+          <li data-stop>
+            <span class="how__node" data-node aria-hidden="true"></span>
+            <div class="how__text"><h3>{copy.how.steps[2]?.title}</h3><p>{copy.how.steps[2]?.body}</p></div>
+            <figure class="how__figure how__toast">
+              <UnlockToast theme="unlockd" toast={toast} lang={lang} />
+            </figure>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="today" class="today" data-appearance="bone" aria-labelledby="today-title">
+      <div class="wrap today__inner">
+        <div class="today__head">
+          <h2 id="today-title">{copy.today.h2}</h2>
+          <p>{copy.today.lead}</p>
+        </div>
+        <table class="today__table">
+          <thead>
+            <tr>{copy.today.head.map((label) => <th scope="col">{label}</th>)}</tr>
+          </thead>
+          <tbody>
+            {copy.today.rows.map(([badge, state, what, note]) => (
+              <tr data-state={state}>
+                <th scope="row">
+                  <span class="today__what">
+                    <Badge id={badge as never} size={48} locked={state !== "built"} />
+                    <span>{what}</span>
+                  </span>
+                </th>
+                <td class="today__state">{copy.today.states[state as keyof typeof copy.today.states]}</td>
+                <td>{note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="today__honest">{copy.today.honest}</p>
+      </div>
+    </section>
+
+    <section id="ports" class="ports wrap" aria-labelledby="ports-title">
+      <div class="ports__head">
+        <h2 id="ports-title">{copy.ports.h2}</h2>
+        <p>{copy.ports.lead}</p>
+      </div>
+      <div class="ports__code" role="group" aria-label={copy.ports.codeLabel}>
+        <Code code={code} lang="c" theme="css-variables" transformers={[mark]} />
+      </div>
+      <div class="ports__side">
+        <dl class="ports__cost">
+          {copy.ports.cost.map(([when, what]) => <div><dt>{when}</dt><dd>{what}</dd></div>)}
+        </dl>
+        <p class="ports__links">
+          <a class="u-button" data-variant="secondary" data-size="lg" href={CONTRACT}><span class="u-button__label">{copy.ports.contract}</span></a>
+          <a class="u-button" data-variant="secondary" data-size="lg" href={SDK}><span class="u-button__label">{copy.ports.sdk}</span></a>
+        </p>
+      </div>
+    </section>
+
+    <section id="questions" class="questions wrap" aria-labelledby="questions-title">
+      <h2 id="questions-title">{copy.questions.h2}</h2>
+      <div class="questions__list">
+        {copy.questions.items.map(([question, answer], i) => (
+          <details open={i === 0}>
+            <summary><span>{question}</span></summary>
+            <p>{answer}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section class="end" aria-labelledby="end-title">
+      <div class="wrap end__inner">
+        <Badge id="cartridge" locked size="var(--end-badge)" className="end__badge" />
+        <div>
+          <h2 id="end-title">{copy.end.h2}</h2>
+          <p>{copy.end.body}</p>
+          <p class="end__actions">
+            <a class="u-button" data-variant="primary" data-size="lg" href={cta.href}><span class="u-button__label">{cta.label}</span></a>
+            <a class="u-button" data-variant="secondary" data-size="lg" href={ISSUES}><span class="u-button__label">{copy.end.ask}</span></a>
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot__inner">
+      <div class="foot__brand">
+        <Wordmark size={24} />
+        <p>{copy.footer.license}</p>
+      </div>
+      <nav aria-label={copy.footer.links}>
+        <ul class="foot__links">
+          <li><a href={REPO}>{copy.footer.source}</a></li>
+          <li><a href={CONTRACT}>{copy.footer.contract}</a></li>
+          <li><a href={ISSUES}>{copy.footer.issues}</a></li>
+          <li><a href={home(other)} hreflang={other} lang={other}>{copy.nav.language}</a></li>
+          {/* Ways to support the project go here, as one more <li>. */}
+        </ul>
+      </nav>
+      <p class="foot__legal">{copy.footer.disclaimer} {copy.footer.privacy}</p>
+    </div>
+  </footer>
+</Base>
+
+<script>
+  import "../scripts/frame";
+</script>
+
+<style is:global define:vars={{ locked: `url("${asset("level-locked.png")}")`, open: `url("${asset("level.png")}")` }}>
+  .level {
+    --level-locked: var(--locked);
+    --level-open: var(--open);
+  }
+</style>

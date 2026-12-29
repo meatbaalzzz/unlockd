@@ -1,0 +1,26 @@
+---
+import { Badge, Wordmark } from "@unlockd/ui";
+import { COPY, home } from "../i18n";
+import Base from "../layouts/Base.astro";
+
+// GitHub Pages serves one 404 for the whole site, so this one speaks both languages.
+const { en, es } = COPY;
+---
+<Base lang="en" title={`${en.notFound.title} / ${es.notFound.title}`} description={en.notFound.body} indexed={false}>
+  <main class="lost wrap">
+    <a href={home("en")} aria-label="Unlockd"><Wordmark size={30} /></a>
+    <Badge id="secret-exit" locked size={160} />
+    <div class="lost__pair">
+      <div>
+        <h1>{en.notFound.h1}</h1>
+        <p>{en.notFound.body}</p>
+        <p><a class="u-button" data-variant="primary" data-size="lg" href={home("en")}><span class="u-button__label">{en.notFound.back}</span></a></p>
+      </div>
+      <div lang="es">
+        <h2>{es.notFound.h1}</h2>
+        <p>{es.notFound.body}</p>
+        <p><a class="u-button" data-variant="secondary" data-size="lg" href={home("es")}><span class="u-button__label">{es.notFound.back}</span></a></p>
+      </div>
+    </div>
+  </main>
+</Base>
