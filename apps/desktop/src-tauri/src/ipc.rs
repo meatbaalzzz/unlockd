@@ -29,6 +29,8 @@ const SLOW_METHODS: &[&str] = &[
     "achievement.detail",
     "achievement.recent",
     "achievement.comments",
+    "ra.comments",
+    "ra.masters",
     "achievement.week",
     "library.add",
     "library.link_rom",

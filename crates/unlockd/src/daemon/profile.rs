@@ -9,8 +9,8 @@ use serde_json::Value;
 use unlockd_engine::EngineError;
 use unlockd_engine::web::{Access, Ask, WebKey};
 use unlockd_types::{
-    Account, AchievementDetail, AchievementSet, Comments, Profile, ProfileGame, RecentUnlock,
-    Unlocks, Week,
+    Account, AchievementDetail, AchievementSet, Comments, Master, Profile, ProfileGame,
+    RecentUnlock, Unlocks, Week,
 };
 use zeroize::Zeroizing;
 
@@ -123,7 +123,21 @@ impl App {
 
     pub(super) fn comments(&self, p: CommentParams) -> ApiResult<Comments> {
         self.web.community()?;
-        self.web(p.fresh, |ask| ask.comments(p.id, p.offset.unwrap_or(0)))
+        self.web(p.fresh, |ask| {
+            ask.achievement_comments(p.id, p.offset.unwrap_or(0))
+        })
+    }
+
+    pub(super) fn game_comments(&self, p: GameCommentParams) -> ApiResult<Comments> {
+        self.web.community()?;
+        self.web(p.fresh, |ask| {
+            ask.game_comments(p.game_id, p.offset.unwrap_or(0))
+        })
+    }
+
+    pub(super) fn masters(&self, p: SetParams) -> ApiResult<Vec<Master>> {
+        self.web.community()?;
+        self.web(p.fresh, |ask| ask.masters(p.game_id))
     }
 
     pub(super) fn week(&self, p: Fresh) -> ApiResult<Option<Week>> {
@@ -206,6 +220,14 @@ pub(super) struct AchievementParams {
 #[derive(Deserialize)]
 pub(super) struct CommentParams {
     id: u32,
+    offset: Option<u32>,
+    #[serde(default)]
+    fresh: bool,
+}
+
+#[derive(Deserialize)]
+pub(super) struct GameCommentParams {
+    game_id: u32,
     offset: Option<u32>,
     #[serde(default)]
     fresh: bool,

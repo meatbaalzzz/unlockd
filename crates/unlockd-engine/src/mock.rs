@@ -6,7 +6,7 @@
 mod collection;
 mod web;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -67,13 +67,15 @@ struct State {
     unlocks: BTreeMap<u32, u64>,
     /// The same for hardcore mode, which only the web API reports.
     hardcore: BTreeMap<u32, u64>,
-    /// By achievement, oldest first.
-    comments: HashMap<u32, Vec<Comment>>,
+    /// By what the web API numbers the subject (1 a game, 2 an achievement) and its id, oldest
+    /// first.
+    comments: HashMap<(u32, u32), Vec<Comment>>,
     requests: Vec<MockRequest>,
     token: String,
     online: bool,
     delay: Duration,
     delays: HashMap<String, Duration>,
+    held: HashSet<String>,
     /// Web API requests still to be refused with 429, and the wait to ask for.
     throttle: (u32, u64),
     /// Web API requests being answered, now and at most.
@@ -117,6 +119,7 @@ impl MockServer {
             online: true,
             delay: Duration::ZERO,
             delays: HashMap::new(),
+            held: HashSet::new(),
             throttle: (0, 0),
             web_load: (0, 0),
             forgetful: false,
@@ -160,6 +163,15 @@ impl MockServer {
     /// Time answers of one kind take on top of that.
     pub fn set_call_delay(&self, call: &str, delay: Duration) {
         self.state.lock().unwrap().delays.insert(call.into(), delay);
+    }
+
+    /// Takes requests of one kind in, but neither acts on them nor answers until `release`.
+    pub fn hold(&self, call: &str) {
+        self.state.lock().unwrap().held.insert(call.into());
+    }
+
+    pub fn release(&self, call: &str) {
+        self.state.lock().unwrap().held.remove(call);
     }
 
     /// Refuses the next `count` web API requests with 429, asking to wait some seconds.
@@ -212,9 +224,18 @@ impl MockServer {
         }
     }
 
+    /// A comment on an achievement.
     pub fn comment(&self, achievement_id: u32, user: &str, when: u64, text: &str) {
+        self.comment_on((2, achievement_id), user, when, text);
+    }
+
+    pub fn game_comment(&self, game_id: u32, user: &str, when: u64, text: &str) {
+        self.comment_on((1, game_id), user, when, text);
+    }
+
+    fn comment_on(&self, subject: (u32, u32), user: &str, when: u64, text: &str) {
         let mut state = self.state.lock().unwrap();
-        let comments = state.comments.entry(achievement_id).or_default();
+        let comments = state.comments.entry(subject).or_default();
         comments.push(Comment {
             user: user.into(),
             at: when,
@@ -337,6 +358,9 @@ fn serve(stream: TcpStream, address: SocketAddr, state: &Mutex<State>) -> io::Re
             s.delays.get(&call).copied().unwrap_or_default()
         };
         std::thread::sleep(wait);
+        while state.lock().unwrap().held.contains(&call) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         let mut s = state.lock().unwrap();
         // Before the answer leaves: the client may ask again the moment it has it.
         s.web_load.0 -= u32::from(web_call.is_some());

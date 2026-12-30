@@ -346,6 +346,11 @@ wire! {
         at: When = "dateawarded",
         hardcore: bool = "hardcoremode",
     }
+    /// `GetGameRankAndScore`. Community. Points and places are left out: Unlockd compares nobody.
+    MasterRow {
+        user: String = "user",
+        at: When = "lastaward",
+    }
     /// `GetComments`. Community.
     Talk {
         total: u32 = "total",

@@ -26,6 +26,8 @@ const METHODS: &[&str] = &[
     "achievement.detail",
     "achievement.recent",
     "achievement.comments",
+    "ra.comments",
+    "ra.masters",
     "achievement.week",
     "library.list",
     "library.add",

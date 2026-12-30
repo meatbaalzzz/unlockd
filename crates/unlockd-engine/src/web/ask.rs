@@ -6,10 +6,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use unlockd_types::{
     Achievement, AchievementDetail, AchievementSet, AchievementType, Award, Comment, Comments,
-    Console, Profile, ProfileGame, ProfileUnlock, RaGame, Rank, RecentUnlock, Unlocks, Week,
+    Console, Master, Profile, ProfileGame, ProfileUnlock, RaGame, Rank, RecentUnlock, Unlocks,
+    Week,
 };
 
-use super::wire::{Earned, GameInfo, Named, Progress, Talk, Unlockers, User, Weekly};
+use super::wire::{Earned, GameInfo, MasterRow, Named, Progress, Talk, Unlockers, User, Weekly};
 use super::{Ask, BUSY, Web};
 use crate::EngineError;
 
@@ -34,6 +35,11 @@ const PAGE_REQUESTS: usize = 8;
 const COMMENTS: u32 = 20;
 const COMMENT_LENGTH: usize = 2000;
 const RECENT: usize = 12;
+const MASTERS: usize = 10;
+
+/// What a comment is about, as the web API numbers it.
+const ABOUT_GAME: &str = "1";
+const ABOUT_ACHIEVEMENT: &str = "2";
 
 fn kind(name: &str) -> Option<AchievementType> {
     match name {
@@ -441,18 +447,52 @@ impl Ask<'_> {
         Ok(recent)
     }
 
-    pub fn comments(&self, id: u32, offset: u32) -> Result<Comments, EngineError> {
+    /// Who mastered a game last.
+    pub fn masters(&self, game: u32) -> Result<Vec<Master>, EngineError> {
+        self.web.community()?;
+        let query = [("g", game.to_string()), ("t", "1".into())];
+        let query = query.each_ref().map(|(k, v)| (*k, v.as_str()));
+        let rows: Arc<Vec<MasterRow>> =
+            self.get("GetGameRankAndScore", &query, PLAYER, self.since)?;
+        // For a game that does not exist: `{"success": false}`, read as one row without a name.
+        if !rows.is_empty() && rows.iter().all(|m| m.user.is_empty()) {
+            return Err(not_found());
+        }
+        let mut masters: Vec<_> = rows
+            .iter()
+            .filter_map(|m| {
+                Some(Master {
+                    user: some(&m.user)?,
+                    avatar_url: self.web.avatar(&m.user),
+                    at: m.at.0?,
+                })
+            })
+            .collect();
+        masters.sort_by_key(|m| std::cmp::Reverse(m.at));
+        masters.truncate(MASTERS);
+        Ok(masters)
+    }
+
+    pub fn game_comments(&self, game: u32, offset: u32) -> Result<Comments, EngineError> {
+        self.comments(ABOUT_GAME, game, offset)
+    }
+
+    pub fn achievement_comments(&self, id: u32, offset: u32) -> Result<Comments, EngineError> {
+        self.comments(ABOUT_ACHIEVEMENT, id, offset)
+    }
+
+    fn comments(&self, about: &str, id: u32, offset: u32) -> Result<Comments, EngineError> {
         self.web.community()?;
         let (id, count, from) = (id.to_string(), COMMENTS.to_string(), offset.to_string());
         let query = [
             ("i", id.as_str()),
-            ("t", "2"),
+            ("t", about),
             ("sort", "-submitted"),
             ("c", &count),
             ("o", &from),
         ];
         let page: Arc<Talk> = self.get("GetComments", &query, PLAYER, self.since)?;
-        // The site logs changes to the achievement as comments by this user.
+        // The site logs changes to a set as comments by this user.
         let people = page.rows.iter().filter(|c| c.user != "Server");
         let comments: Vec<_> = people
             .filter_map(|c| {

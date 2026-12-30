@@ -1410,6 +1410,72 @@ fn games_and_achievements_are_shown_without_their_logic() {
     }
 }
 
+#[test]
+fn a_game_has_its_own_comments_and_masters() {
+    let mut w = World::new("game-community");
+    // The achievement and the game share a number, but not what is said about them.
+    w.server
+        .comment(9001, "okapi", 1_720_000_000, "About the achievement");
+    w.server
+        .game_comment(9001, "Server", 1_720_000_000, "Set revised");
+    for i in 1..=25 {
+        let text = format!("Number {i}");
+        w.server
+            .game_comment(9001, "lowtide", 1_720_000_000 + i, &text);
+    }
+    w.start();
+    let mut c = w.client();
+    c.web_key();
+    let url = w.server.url();
+
+    let page = c.ok("ra.comments", json!({"game_id": 9001}));
+    assert_eq!(page["comments"].as_array().unwrap().len(), 20);
+    assert_eq!(
+        page["comments"][0],
+        json!({"user": "lowtide", "avatar_url": format!("{url}/UserPic/lowtide.png"),
+            "at": 1_720_000_025_000_i64, "text": "Number 25"})
+    );
+    let page = c.ok(
+        "ra.comments",
+        json!({"game_id": 9001, "offset": page["next"]}),
+    );
+    assert_eq!(page["comments"][4]["text"], "Number 1");
+    assert_eq!(page["comments"].as_array().unwrap().len(), 5);
+    assert_eq!(page["next"], Value::Null);
+    let page = c.ok("achievement.comments", json!({"id": 9001}));
+    assert_eq!(page["comments"][0]["text"], "About the achievement");
+    assert_eq!(page["total"], 1);
+
+    let rows: Vec<_> = (0..12)
+        .map(|i| {
+            json!({"User": format!("p{i}"), "ULID": "x", "NumAchievements": 5, "TotalScore": "186",
+                "LastAward": format!("2023-06-{:02} 14:43:18", i + 1)})
+        })
+        .collect();
+    w.server
+        .set_answer("GetGameRankAndScore", 200, &json!(rows).to_string());
+    let masters = c.ok("ra.masters", json!({"game_id": 9001}));
+    assert_eq!(masters.as_array().unwrap().len(), 10);
+    assert_eq!(
+        masters[0],
+        json!({"user": "p11", "avatar_url": format!("{url}/UserPic/p11.png"), "at": 1_686_580_998_000_i64})
+    );
+    w.server.clear_answers();
+
+    w.collection();
+    let fresh = |game: u32| json!({"game_id": game, "fresh": true});
+    let masters = c.ok("ra.masters", fresh(9002));
+    assert_eq!(masters.as_array().unwrap().len(), 10);
+    assert!(
+        masters
+            .as_array()
+            .unwrap()
+            .is_sorted_by_key(|m| -m["at"].as_i64().unwrap())
+    );
+    assert_eq!(c.ok("ra.masters", fresh(9011)), json!([]), "too few");
+    assert_eq!(c.error("ra.masters", fresh(4)), "not_found");
+}
+
 /// Every page of unlocks, checking that each one follows the last.
 fn all_unlocks(w: &World, c: &mut Client) -> Vec<Value> {
     let (mut before, mut all) = (json!(null), Vec::<Value>::new());
@@ -1544,9 +1610,8 @@ fn web_answers_are_kept_until_something_changes_them() {
     ask(&mut c, true);
     assert_eq!(asked(&w), [2, 2, 1, 2], "medians hardly change");
 
-    // The award takes a while to arrive. An answer from before it must not stay.
-    w.server
-        .set_call_delay("awardachievement", Duration::from_secs(2));
+    // An answer from before the award arrives must not stay.
+    w.server.hold("awardachievement");
     let mut port = w
         .command(demo_port().to_str().unwrap())
         .args(["--wait", "5", "--fps", "120", "--frames", "120"])
@@ -1556,13 +1621,18 @@ fn web_answers_are_kept_until_something_changes_them() {
     assert_eq!(u["achievement"]["id"], 101);
     assert_eq!(ask(&mut c, false)["unlocked"], 0, "not there yet");
     port.wait().unwrap();
-    wait_for("the award", || w.server.unlocked() == [101]);
     c.event("session.ended", |_| true);
-    wait_for("the new answer", || ask(&mut c, false)["unlocked"] == 1);
+    w.server.release("awardachievement");
+    // The server has the award before the daemon hears so. Until then nothing is kept.
+    let mut set = Value::Null;
+    wait_for("answers to be kept again", || {
+        let before = asked(&w);
+        set = ask(&mut c, false);
+        asked(&w) == before
+    });
+    assert_eq!(set["unlocked"], 1);
     let settled = asked(&w);
     assert_eq!(settled[3], 2, "an unlock changes no comments");
-    ask(&mut c, false);
-    assert_eq!(asked(&w), settled);
 
     // Another key, or the same one again, starts over.
     c.ok("account.set_web_key", json!({"key": mock::WEB_KEY}));
@@ -1601,8 +1671,13 @@ fn other_peoples_activity_is_not_even_asked_for() {
     assert_eq!(c.ok("daemon.status", json!({}))["community"], false);
     let before = attempts();
     assert!(before > 0);
-    let p = json!({"id": 101, "fresh": true});
-    for method in ["achievement.recent", "achievement.comments"] {
+    let p = json!({"id": 101, "game_id": 9001, "fresh": true});
+    for method in [
+        "achievement.recent",
+        "achievement.comments",
+        "ra.comments",
+        "ra.masters",
+    ] {
         assert_eq!(c.error(method, p.clone()), "unsupported");
     }
     assert_eq!(attempts(), before);

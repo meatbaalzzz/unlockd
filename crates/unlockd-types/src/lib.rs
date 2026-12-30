@@ -226,6 +226,14 @@ pub struct AchievementDetail {
     pub players: u32,
 }
 
+/// Somebody who has every achievement of a game in hardcore mode.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Master {
+    pub user: String,
+    pub avatar_url: String,
+    pub at: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Comment {
     pub user: String,

@@ -24,7 +24,8 @@ use unlockd_engine::{Credentials, Engine, EngineConfig, SessionInfo};
 use unlockd_types::{Account, Game, ServerState, Session, Settings};
 
 use self::profile::{
-    AchievementParams, CommentParams, DetailParams, Fresh, SetParams, UnlockParams,
+    AchievementParams, CommentParams, DetailParams, Fresh, GameCommentParams, SetParams,
+    UnlockParams,
 };
 use self::requests::LoginParams;
 use crate::error::{ApiError, ApiResult, Code};
@@ -335,6 +336,8 @@ impl Handler for App {
             "achievement.detail" => to_value(self.detail(params::<DetailParams>(p)?)?),
             "achievement.recent" => to_value(self.recent(params::<AchievementParams>(p)?)?),
             "achievement.comments" => to_value(self.comments(params::<CommentParams>(p)?)?),
+            "ra.comments" => to_value(self.game_comments(params::<GameCommentParams>(p)?)?),
+            "ra.masters" => to_value(self.masters(params::<SetParams>(p)?)?),
             "achievement.week" => to_value(self.week(params::<Fresh>(p)?)?),
             "library.list" => to_value(lock(&self.state).games()),
             "library.add" => to_value(self.add(params(p)?)?),
