@@ -1,0 +1,122 @@
+/* Guides ------------------------------------------------------------------- */
+:root { scroll-padding-top: 24px; }
+.top.top--docs { position: static; }
+@media (max-width: 479px) { .top--docs [data-extra] { display: none !important; } }
+.top--docs a[aria-current] { color: var(--text); }
+
+.docs { display: grid; gap: 28px; padding-block: 8px 88px; }
+.docs > * { min-inline-size: 0; }
+.docs__list { display: grid; margin: 0; }
+.docs__group > p, .docs__contents > p { font-size: var(--text-14); font-weight: 700; }
+.docs__list a {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-block: 7px;
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: 1.35;
+  text-decoration: none;
+}
+.docs__list a:hover { color: var(--text); text-decoration: underline; }
+.docs__list a[aria-current], .docs__list a[data-now] { color: var(--text); }
+.docs__list a[aria-current] { font-weight: 700; }
+
+.docs__nav summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 48px;
+  padding-inline: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  font-weight: 700;
+  font-size: var(--text-14);
+  cursor: pointer;
+  list-style: none;
+}
+.docs__nav summary::-webkit-details-marker { display: none; }
+.docs__nav summary::after { content: ""; inline-size: 9px; block-size: 9px; border: solid var(--muted); border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -2px; }
+.docs__nav [open] summary::after { rotate: 225deg; translate: 0 2px; }
+.docs__group { padding: 16px 16px 0; }
+
+.docs__main h1 { font-size: min(var(--text-40), 9vw); }
+.docs__lead { margin-block: 14px 36px; max-inline-size: 56ch; color: var(--muted); font-size: 1.125rem; line-height: 1.5; }
+.docs__contents { display: none; }
+.docs__edit { margin-block-start: 32px; font-size: var(--text-14); }
+.docs__edit a { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--muted); }
+
+@media (min-width: 900px) {
+  .docs { grid-template-columns: 216px minmax(0, 720px); gap: 64px; padding-block-start: 32px; }
+  .docs__nav, .docs__contents { position: sticky; inset-block-start: 24px; align-self: start; max-block-size: calc(100dvh - 48px); overflow-y: auto; }
+  .docs__nav summary { display: none; }
+  .docs__group { padding: 0 0 20px; }
+  .docs__list a { min-block-size: 36px; }
+}
+@media (min-width: 1240px) {
+  .docs { grid-template-columns: 216px minmax(0, 720px) minmax(0, 1fr); }
+  .docs__contents { display: block; }
+}
+
+/* Text --------------------------------------------------------------------- */
+.prose > * + * { margin-block-start: 20px; }
+.prose h2 { max-inline-size: none; margin-block-start: 56px; font-size: var(--text-28); line-height: 1.12; }
+.prose h2 + * { margin-block-start: 16px; }
+.prose p { max-inline-size: 68ch; }
+.prose p:has(img) { max-inline-size: none; }
+.prose ul, .prose ol { padding-inline-start: 24px; }
+.prose li + li { margin-block-start: 10px; }
+.prose li > * + * { margin-block-start: 12px; }
+.prose li::marker { color: var(--muted); }
+.prose ol > li::marker { color: var(--text); font-weight: 700; }
+.prose a { overflow-wrap: anywhere; }
+.prose blockquote { margin-inline: 0; padding: 16px 20px; border-radius: var(--radius-button); background: var(--panel); }
+.prose :not(pre) > code { padding: 2px 5px; border-radius: 4px; background: var(--raised); font-size: 0.875em; overflow-wrap: anywhere; }
+.prose img { inline-size: 100%; block-size: auto; border: 1px solid var(--line); border-radius: var(--radius-panel); }
+
+.prose table { inline-size: 100%; border-collapse: collapse; font-size: var(--text-14); line-height: 1.5; }
+.prose th, .prose td { padding: 12px 16px 12px 0; border-block-end: 1px solid var(--line); text-align: start; vertical-align: top; }
+.prose th { color: var(--muted); font-weight: 500; }
+.prose td:first-child { font-weight: 700; }
+.prose td:last-child, .prose th:last-child { padding-inline-end: 0; }
+@media (min-width: 640px) { .prose td:first-child { inline-size: 32%; } }
+@media (max-width: 399px) { .prose th, .prose td { padding-inline-end: 12px; overflow-wrap: anywhere; } }
+
+.prose pre { overflow-x: auto; padding: 16px 20px; border-radius: var(--radius-button); background: var(--panel) !important; font-size: 14px; line-height: 1.65; tab-size: 4; }
+.code { position: relative; }
+.code__copy {
+  position: absolute;
+  inset: 6px 6px auto auto;
+  min-block-size: 36px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--text-14);
+  font-weight: 500;
+  cursor: pointer;
+}
+.code__copy:hover { text-decoration: underline; }
+/* On a narrow screen the button would hide the code, so it goes on top. */
+@media (max-width: 639px) {
+  .code { display: grid; border-radius: var(--radius-button); background: var(--panel); }
+  .code__copy { position: static; order: -1; justify-self: end; margin: 4px 4px 0; min-block-size: 40px; background: transparent; color: var(--muted); }
+  .code pre { padding-block-start: 4px; }
+}
+@media (min-width: 640px) { .code pre { padding-inline-end: 96px; } }
+
+/* From one guide to another ------------------------------------------------- */
+.shelf { margin-block-start: 48px; }
+.shelf h2 { font-size: var(--text-20); }
+.shelf__list { display: grid; margin-block-start: 12px; border-block-start: 1px solid var(--line); }
+.shelf__list a { display: grid; gap: 4px; padding-block: 16px; border-block-end: 1px solid var(--line); text-decoration: none; }
+.shelf__list span { color: var(--muted); font-size: var(--text-14); }
+.shelf__list a:hover strong, .around a:hover strong { text-decoration: underline; }
+@media (min-width: 640px) { .shelf__list a { grid-template-columns: 32% 1fr; gap: 0; } }
+
+.around { display: grid; gap: 12px; margin-block-start: 64px; }
+.around a { display: grid; gap: 2px; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--radius-button); text-decoration: none; }
+.around a:hover { background: var(--panel); }
+.around span { color: var(--muted); font-size: var(--text-14); }
+@media (min-width: 640px) { .around { grid-template-columns: 1fr 1fr; } .around__next { grid-column: 2; text-align: end; } }
