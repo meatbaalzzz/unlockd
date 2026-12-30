@@ -32,6 +32,12 @@ appdir=$target/release/bundle/appimage/Unlockd.AppDir
 install -m644 "$(readlink -f /usr/lib/x86_64-linux-gnu/libgtk-layer-shell.so.0)" \
     "$appdir/usr/lib/libgtk-layer-shell.so.0"
 
+# WebKit plays the sound of the notifications with these. Without them it stays silent.
+for plugin in app audioconvert audioresample autodetect interleave pulseaudio; do
+    [ -f "$appdir/usr/lib/gstreamer-1.0/libgst$plugin.so" ] ||
+        { echo "the AppImage has no GStreamer plugin: $plugin" >&2; exit 1; }
+done
+
 packaging/appimage/assemble.sh "$bin" "$appdir"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$work/appimagetool" --no-appstream \
     --runtime-file "$work/runtime" "$appdir" "$output"

@@ -25,6 +25,8 @@ Notes for the maintainer. Nothing here needs money or a server.
    people with write access see it.
 4. Download the AppImage and try it. Then write the notes and press Publish.
 
+A pull request that touches the packages builds them too. They are in the artifact of its `Release` run.
+
 Use versions with numbers and dots only, such as `0.1.0`. makepkg does not accept `-rc1`.
 
 ## Publish to the AUR

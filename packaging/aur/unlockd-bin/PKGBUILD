@@ -15,6 +15,7 @@ depends=(
   'gdk-pixbuf2'
   'glib2'
   'glibc'
+  'gst-plugins-good' # the sound of the notifications
   'gtk-layer-shell' # opened at run time by the overlay
   'gtk3'
   'hicolor-icon-theme'

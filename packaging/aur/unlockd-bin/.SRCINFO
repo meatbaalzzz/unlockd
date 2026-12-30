@@ -11,6 +11,7 @@ pkgbase = unlockd-bin
 	depends = gdk-pixbuf2
 	depends = glib2
 	depends = glibc
+	depends = gst-plugins-good
 	depends = gtk-layer-shell
 	depends = gtk3
 	depends = hicolor-icon-theme

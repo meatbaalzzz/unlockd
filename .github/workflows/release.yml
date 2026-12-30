@@ -1,9 +1,15 @@
 # Builds a version tag and leaves a draft release for the maintainer to publish.
+# In a pull request that touches the packages it only builds them, so they can be tried.
 # See packaging/README.md.
 name: Release
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - packaging/**
+      - .github/workflows/release.yml
+      - apps/desktop/src-tauri/tauri.conf.json
 permissions:
   contents: read
 concurrency:
@@ -18,18 +24,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The tag matches Cargo.toml and makepkg accepts it
+      - name: makepkg accepts the version and the tag matches it
         run: |
-          version=${GITHUB_REF_NAME#v}
-          [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::$GITHUB_REF_NAME is not like v1.2.3"; exit 1; }
-          cargo_version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-          [[ $version == "$cargo_version" ]] || { echo "::error::Cargo.toml says $cargo_version"; exit 1; }
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::$version is not like 1.2.3"; exit 1; }
+          [[ $GITHUB_REF_TYPE != tag || $GITHUB_REF_NAME == "v$version" ]] ||
+            { echo "::error::Cargo.toml says $version"; exit 1; }
           echo "VERSION=$version" >>"$GITHUB_ENV"
       - name: System libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev libgtk-layer-shell-dev librsvg2-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            gstreamer1.0-alsa gstreamer1.0-pulseaudio \
             desktop-file-utils patchelf xdg-utils
       # No caches here: a release must not depend on what other runs left behind.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -65,6 +73,7 @@ jobs:
           retention-days: 7
   draft:
     needs: build
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
