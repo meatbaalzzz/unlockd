@@ -179,12 +179,13 @@ function Below({ item, tab, onTab }: { item: ShownItem; tab: Tab; onTab: (tab: T
   const detail = useAppState((s) => s.details[a.id]?.value ?? null);
   const { id } = a;
   const { game_id } = item.ra;
+  const round = useAppState((s) => s.round);
   const wanted = web && (community || a.unlocks === null || players === null);
   useEffect(() => {
     if (!wanted) return;
     const timer = setTimeout(() => void loadDetail(game_id, id), REST);
     return () => clearTimeout(timer);
-  }, [wanted, loadDetail, game_id, id]);
+  }, [wanted, loadDetail, game_id, id, round]);
 
   return (
     <>

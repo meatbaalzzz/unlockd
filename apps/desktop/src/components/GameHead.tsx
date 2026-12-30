@@ -10,11 +10,13 @@ import { useStore } from "../state/store";
 import { Completion } from "./Completion";
 
 /** The top of a game's page: its picture, its cover, how far you are. The same for games that are not on the shelf. */
-export function GameHead({ name, art, facts, set, children }: {
+export function GameHead({ name, art, facts, set, waiting = false, children }: {
   name: string;
   art: Art | null;
   facts: readonly (string | null | undefined)[];
   set: AchievementSet | null;
+  /** The set is on its way: keeps its place, so that nothing jumps when it comes. */
+  waiting?: boolean;
   /** What can be done with it. */
   children?: ReactNode;
 }) {
@@ -43,6 +45,11 @@ export function GameHead({ name, art, facts, set, children }: {
                   {complete ? <strong className="gold">{t("game.completed")}</strong> : null}
                 </p>
               </div>
+            </div>
+          ) : waiting && !set ? (
+            <div className="game__score game__score--ghost" aria-hidden="true">
+              <span className="game__fraction u-count">0/0</span>
+              <div className="game__meter"><Progress label="" value={0} max={1} /><p>&nbsp;</p></div>
             </div>
           ) : null}
           {children}

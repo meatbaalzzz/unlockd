@@ -1,4 +1,4 @@
-import { RarityBadge, tierLabel, tierOf, Tooltip } from "@unlockd/ui";
+import { percent, RarityBadge, tierLabel, tierOf, Tooltip } from "@unlockd/ui";
 import type { MouseEvent } from "react";
 import type { Achievement } from "../client/types";
 import { useI18n } from "../i18n";
@@ -23,7 +23,7 @@ export function BadgeButton({ achievement, size, hardcore = false, animated = tr
   const tier = tierOf(achievement.rarity);
   const words = [
     achievement.title,
-    tier && achievement.rarity !== null ? `${tierLabel(tier, lang)}, ${t("profile.share", { n: achievement.rarity })}` : null,
+    tier && achievement.rarity !== null ? `${tierLabel(tier, lang)}, ${t("profile.share", { share: percent(achievement.rarity, lang) })}` : null,
     hardcore ? t("profile.inHardcore") : null,
   ].filter(Boolean);
   return (

@@ -75,6 +75,10 @@ export function Tooltip({ label, side = "top", naming = false, disabled = false,
       removeEventListener("scroll", away, { capture: true });
       removeEventListener("blur", away);
     };
+  }, [open, present, side]);
+  // Other words may need another place, but not another entrance.
+  useLayout(() => {
+    if (open && present && bubble.current && anchor.current) place(bubble.current, anchor.current, side);
   }, [open, present, side, label]);
 
   const child = children as ReactElement<Hooks>;

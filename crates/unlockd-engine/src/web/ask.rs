@@ -233,7 +233,10 @@ impl Ask<'_> {
             ];
             let page: Arc<Progress> =
                 self.get("GetUserCompletionProgress", &query, PLAYER, self.since)?;
-            for g in &page.rows {
+            let Some(rows) = &page.rows else {
+                return Err(self.refuse("GetUserCompletionProgress"));
+            };
+            for g in rows {
                 // A game that moved up between two pages comes twice.
                 if g.game_id == 0 || !seen.insert(g.game_id) {
                     continue;
@@ -252,8 +255,8 @@ impl Ask<'_> {
                     award_at: g.award_at.0,
                 });
             }
-            offset += page.rows.len();
-            if page.rows.is_empty() || offset >= page.total as usize {
+            offset += rows.len();
+            if rows.is_empty() || offset >= page.total as usize {
                 break;
             }
         }
@@ -268,7 +271,13 @@ impl Ask<'_> {
             ("f", from.as_str()),
             ("t", to.as_str()),
         ];
-        self.get("GetAchievementsEarnedBetween", &query, PLAYER, self.since)
+        let call = "GetAchievementsEarnedBetween";
+        let rows: Arc<Vec<Earned>> = self.get(call, &query, PLAYER, self.since)?;
+        // An object with a message reads as one row about nothing.
+        if !rows.is_empty() && rows.iter().all(|r| r.id == 0) {
+            return Err(self.refuse(call));
+        }
+        Ok(rows)
     }
 
     /// Unlocks from before `before`, or the latest. The API only looks at a span of time and
@@ -405,7 +414,8 @@ impl Ask<'_> {
         let a = a.ok_or_else(not_found)?;
         Ok(AchievementDetail {
             id,
-            author: some(&a.author),
+            // Another player's name.
+            author: some(&a.author).filter(|_| self.web.community().is_ok()),
             created_at: a.created.0,
             modified_at: a.modified.0,
             unlocks: a.holders,

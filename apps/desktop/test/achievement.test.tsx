@@ -2,6 +2,8 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { MockTransport } from "../src/client/mock";
 import type { Achievement } from "../src/client/types";
+import { createI18n } from "../src/i18n";
+import { whoHasIt } from "../src/i18n/share";
 import { arrange } from "../src/state/set";
 import { badges, openGame } from "./open";
 
@@ -82,6 +84,8 @@ describe("the dialog of an achievement", () => {
     expect(await screen.findByLabelText("Your key")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(asked("achievement.detail")).toEqual([]);
+    // The page behind could not take the focus until the dialog had closed.
+    await waitFor(() => expect(screen.getByRole("main").contains(document.activeElement)).toBe(true));
   });
 
   it("asks for comments and unlocks when they are seen, and shows words as words", async () => {
@@ -200,5 +204,14 @@ describe("the last achievement of a set", () => {
     await badges();
     await act(() => new Promise((resolve) => setTimeout(resolve, 1500)));
     expect(document.querySelector(".u-celebration")).toBeNull();
+  });
+});
+
+describe("how many have it", () => {
+  it("never says that nobody does when somebody does", () => {
+    const en = createI18n("en");
+    expect(whoHasIt(0, 3, 100_000, en)).toBe("<0.01% have it: 3 of 100,000");
+    expect(whoHasIt(0.42, null, null, en)).toBe("0.42% of players have it");
+    expect(whoHasIt(null, 0, 100_000, en)).toBe("Nobody has it yet");
   });
 });

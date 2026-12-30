@@ -204,6 +204,13 @@ impl<T: Wire> Wire for Vec<T> {
     }
 }
 
+/// `None` when there is no such field at all.
+impl<T: Wire> Wire for Option<Vec<T>> {
+    fn read<'de, D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Vec::read(d).map(Some)
+    }
+}
+
 /// Objects, with the name of each field in lowercase.
 macro_rules! wire {
     ($($(#[$doc:meta])* $name:ident { $($field:ident: $type:ty = $key:literal,)* })*) => {$(
@@ -264,7 +271,7 @@ wire! {
     }
     Progress {
         total: u32 = "total",
-        rows: Vec<ProgressRow> = "results",
+        rows: Option<Vec<ProgressRow>> = "results",
     }
     ProgressRow {
         game_id: u32 = "gameid",

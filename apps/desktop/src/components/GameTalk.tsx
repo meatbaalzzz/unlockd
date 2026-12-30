@@ -22,6 +22,7 @@ function Talk({ gameId, ready }: { gameId: number; ready: boolean }) {
   const masters = useAppState((s) => s.masters[gameId]);
   const comments = useAppState((s) => s.gameComments[gameId]);
   const root = useRef<HTMLDivElement>(null);
+  const round = useAppState((s) => s.round);
   const [near, setNear] = useState(false);
 
   useEffect(() => {
@@ -39,7 +40,7 @@ function Talk({ gameId, ready }: { gameId: number; ready: boolean }) {
     if (!near) return;
     void loadMasters(gameId);
     void loadGameComments(gameId);
-  }, [near, gameId, loadMasters, loadGameComments]);
+  }, [near, gameId, loadMasters, loadGameComments, round]);
 
   // The masters go on top: until they are known, or known to be none, there would be a jump.
   const settled = masters !== undefined && (masters.value !== null || masters.state === "error");

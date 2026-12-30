@@ -12,16 +12,22 @@ import { prefersReducedMotion } from "../motion/motion";
 export function useIndicator(root: RefObject<HTMLElement | null>, value: string): RefObject<HTMLSpanElement | null> {
   const mark = useRef<HTMLSpanElement>(null);
   const placed = useRef<string | null>(null);
+  const spot = useRef("");
 
   useLayout(() => {
     const host = root.current;
     const element = mark.current;
     if (!host || !element) return;
 
+    const where = () => {
+      const option = host.querySelector<HTMLElement>("[data-current]");
+      return option ? [option.offsetLeft, option.offsetTop, option.offsetWidth, option.offsetHeight].join() : "";
+    };
     const place = (animate: boolean) => {
       const option = host.querySelector<HTMLElement>("[data-current]");
       const width = option?.offsetWidth ?? 0;
       const height = option?.offsetHeight ?? 0;
+      spot.current = where();
       host.toggleAttribute("data-measured", width > 0);
       if (!option || width === 0) return;
       const to = { x: option.offsetLeft, y: option.offsetTop, scaleX: 1, scaleY: 1 };
@@ -39,11 +45,10 @@ export function useIndicator(root: RefObject<HTMLElement | null>, value: string)
     place(placed.current !== null && placed.current !== value);
     placed.current = value;
     if (typeof ResizeObserver === "undefined") return;
-    // Fonts arriving, labels changing language, the window. Skips the call every observer starts with.
-    let first = true;
+    // Fonts arriving, labels changing language, the window. The call every observer starts with
+    // finds everything as it was, unless one of those came first.
     const observer = new ResizeObserver(() => {
-      if (!first) place(false);
-      first = false;
+      if (where() !== spot.current) place(false);
     });
     observer.observe(host);
     for (const option of host.children) if (option !== element) observer.observe(option);

@@ -1,8 +1,7 @@
-import { Icon, RarityBadge, Reveal, SegmentedControl, TierLabel, tierOf, Tooltip } from "@unlockd/ui";
+import { Icon, percent, RarityBadge, Reveal, SegmentedControl, TierLabel, tierOf, Tooltip } from "@unlockd/ui";
 import { memo, useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Achievement, AchievementSet } from "../client/types";
 import { useI18n, type I18n } from "../i18n";
-import { share } from "../i18n/share";
 import { useFade, useKept } from "../nav";
 import { arrange, FILTERS, ORDERS, tally, type Filter, type Order } from "../state/set";
 import { useShowAchievement } from "../state/shown";
@@ -176,7 +175,7 @@ const Cell = memo(function Cell({ a, current, live, onAt, onOpen }: {
 }) {
   const i18n = useI18n();
   const { t, lang } = i18n;
-  const who = a.rarity === null ? [] : [t("achievement.rarity", { share: share(a.rarity, lang) })];
+  const who = a.rarity === null ? [] : [t("achievement.rarity", { share: percent(a.rarity, lang) })];
   return (
     <Tooltip naming label={<><strong>{a.title}</strong><span>{a.description}</span></>}>
       <div

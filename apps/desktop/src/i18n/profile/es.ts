@@ -5,7 +5,7 @@ export const profile: Part<"profile"> = {
   "profile.since": "En RetroAchievements desde {date}",
   "profile.hardcore": ["{n} punto en hardcore", "{n} puntos en hardcore"],
   "profile.rank": "puesto {position} de {of}",
-  "profile.share": "lo tiene el {n} % de los jugadores",
+  "profile.share": "lo tiene el {share} de los jugadores",
   "profile.inHardcore": "Conseguido en hardcore",
 
   "profile.showcase": "Vitrina",

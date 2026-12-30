@@ -13,10 +13,11 @@ export function RaGame({ gameId, title }: { gameId: number; title: string }) {
   const { loadRaSet } = useApp();
   const loaded = useAppState((s) => s.raSets[gameId]);
   const played = useAppState((s) => s.profileGames?.value?.find((g) => g.ra.game_id === gameId) ?? null);
-  useEffect(() => void loadRaSet(gameId), [loadRaSet, gameId]);
+  const round = useAppState((s) => s.round);
+  useEffect(() => void loadRaSet(gameId), [loadRaSet, gameId, round]);
   return (
     <article className="game">
-      <GameHead name={title} art={null} set={loaded?.value ?? null} facts={[played?.console.name]}>
+      <GameHead name={title} art={null} set={loaded?.value ?? null} waiting={loaded?.state !== "error"} facts={[played?.console.name]}>
         <div className="game__actions"><External href={LINKS.game(gameId)}>{t("game.onRa")}</External></div>
       </GameHead>
       <div className="game__body" data-glide="">

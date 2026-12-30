@@ -73,8 +73,9 @@ function Mine() {
     if (key) await Promise.all([app.loadProfile(), app.loadProfileGames(), app.loadWeek(), app.loadUnlocks()]);
     await app.loadShelfSets();
   }, [app, key]);
+  const round = useAppState((state) => state.round);
   // Also when RetroAchievements is back: what is recent is not asked for again.
-  useEffect(() => void load(), [load, offline]);
+  useEffect(() => void load(), [load, offline, round]);
 
   const open = useCallback<OpenPlayed>((ra, cover) => {
     const own = app.store.get().games?.find((g) => g.ra?.game_id === ra.game_id);

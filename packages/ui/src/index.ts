@@ -19,7 +19,7 @@ export { CountUp, type CountUpProps } from "./motion/CountUp";
 
 export { tierLabel, tierOf, TIERS, type Tier } from "./rarity/tier";
 export { RarityBadge, type RarityBadgeProps } from "./rarity/RarityBadge";
-export { TierLabel, type TierLabelProps } from "./rarity/TierLabel";
+export { percent, TierLabel, type TierLabelProps } from "./rarity/TierLabel";
 export { Sparkles, type SparklesProps } from "./rarity/Sparkles";
 export { CompletedFrame, type CompletedFrameProps } from "./rarity/CompletedFrame";
 export { CompletionCelebration, type CompletionCelebrationProps } from "./rarity/CompletionCelebration";

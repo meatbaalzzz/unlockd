@@ -35,7 +35,7 @@ export function Timeline({ loaded, onOpen }: { loaded: Loaded<Unlocks>; onOpen: 
     <div className="timeline">
       {days.map((day) => <DayRow key={day.at} day={day} items={items} onOpen={onOpen} />)}
       {loaded.state === "error" ? (
-        <ErrorNotice error={loaded.error} title={t("profile.timeline.error")} onRetry={() => void app.moreUnlocks()} />
+        <ErrorNotice error={loaded.error} title={t("profile.timeline.error")} onRetry={() => void app.loadUnlocks(true).then(app.moreUnlocks)} />
       ) : next !== null ? (
         <Sentinel key={next} busy={loaded.state === "loading"} onReach={() => void app.moreUnlocks()} label={t("profile.older")} />
       ) : (

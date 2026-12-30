@@ -37,10 +37,11 @@ function GameView({ game, onAccount }: { game: LibraryGame; onAccount: () => voi
   const askable = account && (game.ra !== null || (game.rom !== null && game.rom.status !== "missing"));
   const { loadSet } = app;
   const romPath = game.rom?.path;
+  const round = useAppState((s) => s.round);
   useEffect(() => {
     if (askable) void loadSet(game.id);
     // With a web key the same question gets a fuller answer.
-  }, [askable, loadSet, game.id, romPath, webApi]);
+  }, [askable, loadSet, game.id, romPath, webApi, round]);
 
   const native = game.executable !== null && game.runner === "native";
   const none = !account ? { body: t("game.none.account"), actions: <Button size="sm" onClick={onAccount}>{t("library.connect")}</Button> }
@@ -53,6 +54,7 @@ function GameView({ game, onAccount }: { game: LibraryGame; onAccount: () => voi
         name={game.name}
         art={game.art}
         set={account ? loaded?.value ?? null : null}
+        waiting={askable && loaded?.state !== "error"}
         facts={[
           game.console?.name,
           game.kind === "unknown" ? null : t(`kind.${game.kind}`),

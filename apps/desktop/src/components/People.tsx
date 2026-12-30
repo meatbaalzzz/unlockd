@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { ApiError } from "../client/client";
 import type { Comments as Page } from "../client/types";
 import { useI18n } from "../i18n";
+import { useDates } from "../screens/profile/dates";
 import type { Loaded } from "../state/app";
 
 /** What other players did and said. Only for screens that checked `community`. */
@@ -13,9 +14,10 @@ const UNITS = [["day", DAY], ["hour", DAY / 24], ["minute", DAY / 1440]] as cons
 /** Near things by how long ago, far ones by their date. */
 export function When({ at }: { at: number }) {
   const { lang, date } = useI18n();
+  const { short } = useDates();
   const ago = Math.max(0, Date.now() - at);
   const [unit, size] = UNITS.find(([, ms]) => ago >= ms) ?? UNITS[2];
-  const text = ago >= 30 * DAY ? date(at) : new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(-Math.floor(ago / size), unit);
+  const text = ago >= 30 * DAY ? short(at) : new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(-Math.floor(ago / size), unit);
   return <time dateTime={new Date(at).toISOString()} title={date(at)}>{text}</time>;
 }
 

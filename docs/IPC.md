@@ -63,7 +63,7 @@ type ProfileGame = { ra: RaGame; console: { id: number; name: string }; total: n
   last_unlock_at: number | null; award: Award | null; award_at: number | null };
 type ProfileUnlock = { achievement: Achievement /* always unlocked */; ra: RaGame; console_name: string; at: number; hardcore: boolean };
 type Unlocks = { unlocks: ProfileUnlock[] /* newest first */; next: number | null /* pass as `before` */ };
-type AchievementDetail = { id: number; author: string | null; created_at: number | null; modified_at: number | null;
+type AchievementDetail = { id: number; author: string | null /* null without `Status.community` */; created_at: number | null; modified_at: number | null;
   unlocks: number; unlocks_hardcore: number; players: number };
 type RecentUnlock = { user: string; avatar_url: string; at: number; hardcore: boolean };
 type Master = { user: string; avatar_url: string; at: number };
@@ -80,7 +80,7 @@ type Week = { achievement: Achievement; ra: RaGame; console_name: string; starts
 | `daemon.shutdown` | | `null` |
 | `account.login` | `{username, password}` | `Account` |
 | `account.logout` | | `null`. Also forgets the web API key |
-| `account.set_web_key` | `{key: string \| null}` | `Account`. Checks the key first; `null` forgets it |
+| `account.set_web_key` | `{key: string \| null}` | `Account`. Checks the key first; `null` forgets it. Web API questions still waiting then fail with `network`, as after `account.logout` |
 | `profile.get` | | `Profile` |
 | `profile.games` | | `ProfileGame[]`, the latest unlock first |
 | `profile.unlocks` | `{before?}` | `Unlocks` |

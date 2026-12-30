@@ -86,6 +86,10 @@
   margin-top: 8px;
 }
 
+.game__score--ghost {
+  visibility: hidden;
+}
+
 .game__fraction {
   font-size: var(--text-28);
   line-height: 1;

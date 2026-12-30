@@ -148,6 +148,22 @@ describe("the profile", () => {
 });
 
 describe("the profile without everything", () => {
+  it("comes back at once when a new key replaces one that stopped working", async () => {
+    let bad = true;
+    const { user, page } = await openProfile({}, ({ mock }) => {
+      const call = mock.call.bind(mock);
+      mock.call = async (method, params) => {
+        if (method === "account.set_web_key") bad = false;
+        else if (bad && method.startsWith("profile.")) throw { code: "auth_failed", message: "rejected" };
+        return call(method, params);
+      };
+    });
+    const wanted = await region("Your key no longer works");
+    await user.type(wanted.getByLabelText("Your key"), "a-good-one{Enter}");
+    expect(await page.findByText("One more room and then bed")).toBeTruthy();
+    expect(page.queryByText("Your key no longer works")).toBeNull();
+  });
+
   it("still shows what the token allows without a key, and takes one right there", async () => {
     const { user, page, asked } = await openProfile({ scene: "nokey" });
     expect(await page.findByText("The rarest you have in the games of your library.")).toBeTruthy();

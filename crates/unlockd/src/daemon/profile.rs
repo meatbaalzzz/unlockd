@@ -29,10 +29,10 @@ impl App {
     fn access(&self) -> Option<Access> {
         let st = lock(&self.state);
         let login = st.login.as_ref()?;
-        Some(Access {
-            username: login.username.clone(),
-            key: login.web_key.clone()?,
-        })
+        Some(
+            self.web
+                .access(login.username.clone(), login.web_key.clone()?),
+        )
     }
 
     fn ask(&self, access: Access, fresh: bool, limit: Duration) -> Ask<'_> {
@@ -60,19 +60,25 @@ impl App {
     }
 
     pub(super) fn set_web_key(&self, key: Option<WebKey>) -> ApiResult<Account> {
-        let _one_at_a_time = lock(&self.account);
         let not_logged_in =
             || ApiError::new(Code::NotLoggedIn, "log in to RetroAchievements first");
+        let mut checked = None;
+        // Before anything is locked: logging out does not wait for a slow server.
         if let Some(key) = &key {
-            let username = lock(&self.state).login.as_ref().map(|l| l.username.clone());
-            let access = Access {
-                username: username.ok_or_else(not_logged_in)?,
-                key: key.clone(),
+            let access = {
+                let st = lock(&self.state);
+                let login = st.login.as_ref().ok_or_else(not_logged_in)?;
+                self.web.access(login.username.clone(), key.clone())
             };
+            checked = Some(access.username().to_owned());
             self.ask(access, true, LIMIT).check()?;
         }
+        let _one_at_a_time = lock(&self.account);
         let mut st = lock(&self.state);
         let mut login = st.login.clone().ok_or_else(not_logged_in)?;
+        if checked.is_some_and(|username| username != login.username) {
+            return Err(not_logged_in());
+        }
         login.web_key = key;
         login.refresh_web_api();
         store::save(&self.paths.credentials(), &login, 0o600)?;

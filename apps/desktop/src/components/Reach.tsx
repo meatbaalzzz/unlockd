@@ -1,6 +1,6 @@
+import { percent } from "@unlockd/ui";
 import type { AchievementSet } from "../client/types";
 import { useI18n } from "../i18n";
-import { share } from "../i18n/share";
 import { withinReach } from "../state/set";
 import { Art, useOpen } from "./Achievements";
 
@@ -33,7 +33,7 @@ export function Reach({ set, live }: { set: AchievementSet; live: readonly numbe
               <span className="reach__text">
                 <strong>{a.title}</strong>
                 <span>{a.description}</span>
-                <span className="reach__who">{a.unlocked ? t("achievement.unlocked") : t("achievement.rarity", { share: share(a.rarity!, lang) })}</span>
+                <span className="reach__who">{a.unlocked ? t("achievement.unlocked") : t("achievement.rarity", { share: percent(a.rarity!, lang) })}</span>
               </span>
             </button>
           </li>

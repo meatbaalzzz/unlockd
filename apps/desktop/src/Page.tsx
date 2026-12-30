@@ -40,10 +40,12 @@ export function Page({ entry, move, title, banner, children }: {
     const from = FROM[move];
     if (from) slip(page, from);
     const opener = returning ? find("opens", entry.origin!) : null;
-    if (opener) opener.focus({ preventScroll: true });
-    else if (!document.activeElement || document.activeElement === document.body) {
-      page.querySelector<HTMLElement>("h1[tabindex]")?.focus({ preventScroll: true });
-    }
+    const lost = () => !document.activeElement || document.activeElement === document.body;
+    const take = () => (opener ?? page.querySelector<HTMLElement>("h1[tabindex]"))?.focus({ preventScroll: true });
+    // Nothing behind a dialog can have the focus until it has closed. What it was opened from is gone.
+    const dialog = document.activeElement?.closest("dialog[open]");
+    if (dialog) dialog.addEventListener("close", () => page.isConnected && (lost() || dialog.contains(document.activeElement)) && take(), { once: true });
+    else if (opener || lost()) take();
   }, [entry, move, nav]);
 
   return (

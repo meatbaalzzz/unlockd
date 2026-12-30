@@ -25,6 +25,7 @@
 }
 
 .room {
+  container-type: inline-size;
   z-index: 0;
   margin-top: calc(-1 * var(--page-top));
   padding: 36px 0 20px;
@@ -138,6 +139,26 @@
 
   .piece:nth-child(4) {
     display: none;
+  }
+}
+
+/* Three do not fit next to an open rail in the smallest window. */
+@container (width < 620px) {
+  .showcase__ledge {
+    grid-template-columns: 228px minmax(0, 1fr);
+  }
+
+  .piece:nth-child(3) {
+    display: none;
+  }
+
+  .room__head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .room__points {
+    grid-column: 1 / -1;
+    text-align: start;
   }
 }
 

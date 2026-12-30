@@ -35,6 +35,7 @@ const LONGEST_REST: Duration = Duration::from_secs(300);
 const MAX_ANSWERS: usize = 256;
 
 const LATE: &str = "The server took too long to answer";
+const GONE: &str = "The account or its web API key changed meanwhile";
 const BUSY: &str = "RetroAchievements asks for a pause. Try again in a few minutes";
 
 /// The player's web API key. It is a secret: it never prints, and it is erased when dropped.
@@ -68,11 +69,19 @@ impl<'de> Deserialize<'de> for WebKey {
     }
 }
 
-/// Whose data to read, and with which key.
+/// Whose data to read, and with which key. Made by [`Web::access`].
 #[derive(Debug, Clone)]
 pub struct Access {
-    pub username: String,
-    pub key: WebKey,
+    username: String,
+    key: WebKey,
+    /// No request leaves with it after the next [`Web::forget`].
+    round: u64,
+}
+
+impl Access {
+    pub fn username(&self) -> &str {
+        &self.username
+    }
 }
 
 struct Lane {
@@ -90,6 +99,8 @@ struct Kept {
 struct Cache {
     /// Goes up when something is forgotten, so that an answer asked for before is not kept.
     epoch: u64,
+    /// Goes up when everything is.
+    round: u64,
     answers: HashMap<String, Kept>,
 }
 
@@ -158,8 +169,18 @@ impl Web {
         }
     }
 
-    /// Forgets every answer.
+    /// Take it while the login it comes from is still the one in use.
+    pub fn access(&self, username: String, key: WebKey) -> Access {
+        Access {
+            username,
+            key,
+            round: self.cache.lock().unwrap().round,
+        }
+    }
+
+    /// Forgets every answer, and whoever is still asking stops: the account or its key is gone.
     pub fn forget(&self) {
+        self.cache.lock().unwrap().round += 1;
         self.forget_if(|_| true);
     }
 
@@ -256,6 +277,16 @@ impl Ask<'_> {
         good.then(|| kept.value.clone())?.downcast().ok()
     }
 
+    /// An answer that is not what was asked for, such as a notice of maintenance. It is not kept.
+    fn refuse(&self, call: &str) -> EngineError {
+        self.web.forget_if(|question| {
+            question
+                .strip_prefix(call)
+                .is_some_and(|q| q.starts_with('?'))
+        });
+        EngineError::Network(UNEXPECTED.into())
+    }
+
     /// `since` is when the oldest acceptable answer was asked for. A 404 is `NotFound`.
     fn get<T: Wire + Any + Send + Sync>(
         &self,
@@ -299,6 +330,9 @@ impl Ask<'_> {
         let url = format!("{}/API/API_{call}.php", self.web.host);
         for attempt in 0..3 {
             turn.wait(self.until)?;
+            if self.web.cache.lock().unwrap().round != self.access.round {
+                return Err(network(GONE));
+            }
             let left = self.until.saturating_duration_since(Instant::now());
             let answer = self
                 .web

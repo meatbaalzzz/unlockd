@@ -205,6 +205,17 @@ describe("Tabs", () => {
 });
 
 describe("Tooltip", () => {
+  it("does not come in again when only its words change", async () => {
+    const { rerender } = render(<Tooltip label={<b>1</b>}><button type="button">Fold</button></Tooltip>);
+    fireEvent.pointerEnter(screen.getByRole("button"));
+    await screen.findByRole("tooltip", { hidden: true });
+    await wait(400);
+    rerender(<Tooltip label={<b>2</b>}><button type="button">Fold</button></Tooltip>);
+    const tip = screen.getByRole("tooltip", { hidden: true });
+    expect(tip.textContent).toBe("2");
+    expect(opacity(tip)).toBe(1);
+  });
+
   // jsdom hides popovers and cannot open them.
   const shown = { hidden: true };
   it("waits for the pointer, describes the control and goes away", async () => {

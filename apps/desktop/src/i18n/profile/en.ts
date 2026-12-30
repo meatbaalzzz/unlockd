@@ -4,7 +4,7 @@ export const profile = {
   "profile.since": "On RetroAchievements since {date}",
   "profile.hardcore": ["{n} hardcore point", "{n} hardcore points"],
   "profile.rank": "ranked {position} of {of}",
-  "profile.share": "{n}% of players have it",
+  "profile.share": "{share} of players have it",
   "profile.inHardcore": "Earned in hardcore",
 
   "profile.showcase": "Showcase",

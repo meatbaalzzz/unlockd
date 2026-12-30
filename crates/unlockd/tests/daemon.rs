@@ -1249,10 +1249,15 @@ fn the_profile_is_read_however_the_server_spells_it() {
              "last_unlock_at": 1_698_375_154_000_i64, "award": "beaten-softcore", "award_at": 1_698_375_154_000_i64},
         ])
     );
-    for nothing in ["[]", "null", "{\"Results\": []}"] {
+    w.server
+        .set_answer("GetUserCompletionProgress", 200, r#"{"Results": []}"#);
+    assert_eq!(c.ok("profile.games", json!({"fresh": true})), json!([]));
+    // An account without games says so. This says nothing.
+    for nothing in ["[]", "null", "{}"] {
         w.server
             .set_answer("GetUserCompletionProgress", 200, nothing);
-        assert_eq!(c.ok("profile.games", json!({"fresh": true})), json!([]));
+        let p = json!({"fresh": true});
+        assert_eq!(c.error("profile.games", p), "network", "{nothing}");
     }
 }
 
@@ -1739,6 +1744,74 @@ fn the_web_api_is_asked_one_question_at_a_time() {
     assert!(start.elapsed() < Duration::from_secs(2));
     assert_eq!(w.server.requests().len(), sent);
     c.ok("ra.set", json!({"game_id": 9002}));
+}
+
+#[test]
+fn nothing_is_asked_with_a_key_after_logging_out() {
+    let mut w = World::new("web-logout");
+    w.start();
+    let mut c = w.client();
+    c.web_key();
+    // Three questions in a line, and the server thinks about the first one.
+    w.server.hold("GetUserSummary");
+    let mut waiting = w.client();
+    for (id, method) in ["profile.get", "profile.games", "achievement.week"]
+        .iter()
+        .enumerate()
+    {
+        let line = json!({"id": id, "method": method}).to_string() + "\n";
+        waiting.stream.get_mut().write_all(line.as_bytes()).unwrap();
+    }
+    wait_for("the question", || {
+        w.server.calls("GetUserSummary").len() == 1
+    });
+    // Nor does logging out wait for a key that is being checked.
+    let mut checking = w.client();
+    let line = json!({"id": 1, "method": "account.set_web_key", "params": {"key": "other"}});
+    let line = line.to_string() + "\n";
+    checking
+        .stream
+        .get_mut()
+        .write_all(line.as_bytes())
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    let start = Instant::now();
+    c.ok("account.logout", json!({}));
+    assert!(start.elapsed() < Duration::from_secs(1));
+    let web = |w: &World| {
+        let all = w.server.requests();
+        all.iter().filter(|r| r.call.starts_with("Get")).count()
+    };
+    let before = web(&w);
+    w.server.release("GetUserSummary");
+    assert!(checking.read()["error"].is_object());
+    std::thread::sleep(Duration::from_millis(800));
+    assert_eq!(web(&w), before);
+    assert!(!w.path("data/credentials.json").exists());
+}
+
+#[test]
+fn an_answer_about_something_else_is_not_an_empty_account() {
+    let mut w = World::new("web-notice");
+    w.collection();
+    w.start();
+    let mut c = w.client();
+    c.web_key();
+    let notice = r#"{"message": "Service temporarily unavailable"}"#;
+    for call in ["GetUserCompletionProgress", "GetAchievementsEarnedBetween"] {
+        w.server.set_answer(call, 200, notice);
+    }
+    assert_eq!(c.error("profile.games", json!({})), "network");
+    assert_eq!(c.error("profile.unlocks", json!({})), "network");
+    w.server.clear_answers();
+    assert!(
+        !c.ok("profile.games", json!({}))
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let page = c.ok("profile.unlocks", json!({}));
+    assert!(!page["unlocks"].as_array().unwrap().is_empty());
 }
 
 #[test]

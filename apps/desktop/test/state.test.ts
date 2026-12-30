@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Client } from "../src/client/client";
+import { ApiError, Client } from "../src/client/client";
 import { MockTransport, type MockOptions } from "../src/client/mock";
 import type { Game } from "../src/client/types";
 import { App, type Memory } from "../src/state/app";
@@ -159,6 +159,80 @@ describe("sets", () => {
     expect(app.loadSet("tidebreaker-3")).toBe(work);
     await work;
     expect(state().sets["tidebreaker-3"]).toMatchObject({ state: "error", value, error: { code: "not_logged_in" } });
+  });
+});
+
+describe("answers that come late", () => {
+  /** Holds the next answer of a method until it is let go, or made to fail. */
+  function hold(mock: MockTransport, method: string) {
+    const call = mock.call.bind(mock);
+    let release = (_failure?: ApiError) => {};
+    mock.call = async (name, params) => {
+      if (name !== method) return call(name, params);
+      mock.call = call;
+      const answer = JSON.parse(JSON.stringify(await call(name, params))) as unknown;
+      const failure = await new Promise<ApiError | undefined>((resolve) => (release = resolve));
+      if (failure) throw failure;
+      return answer;
+    };
+    return (failure?: ApiError) => release(failure);
+  }
+  const id = "lantern-of-ossel";
+
+  it("do not lock again what was unlocked meanwhile", async () => {
+    const { mock, app, state } = await started();
+    app.store.set({ sets: {} });
+    const release = hold(mock, "game.achievements");
+    const work = app.loadSet(id);
+    await idle();
+    mock.play(id);
+    const one = mock.unlock()!;
+    release();
+    await work;
+    const { value } = state().sets[id]!;
+    expect(value!.achievements.find((a) => a.id === one.id)!.unlocked).toBe(true);
+    expect(value!.unlocked).toBe(value!.achievements.filter((a) => a.unlocked).length);
+    expect(state().progress[value!.ra.game_id]!.unlocked).toBe(value!.unlocked);
+  });
+
+  it("nor when they are a failure", async () => {
+    const { mock, app, state } = await started();
+    await app.loadSet(id);
+    const release = hold(mock, "game.achievements");
+    const work = app.loadSet(id);
+    await idle();
+    mock.play(id);
+    const one = mock.unlock()!;
+    release(new ApiError("network", "timed out"));
+    await work;
+    expect(state().sets[id]).toMatchObject({ state: "error" });
+    expect(state().sets[id]!.value!.achievements.find((a) => a.id === one.id)!.unlocked).toBe(true);
+  });
+});
+
+describe("the account", () => {
+  it("takes its profile with it when it changed while the daemon was away", async () => {
+    const { mock, app, state, asked } = await started();
+    await app.loadProfile();
+    const id = "lantern-of-ossel";
+    await app.loadSet(id);
+    const before = asked("game.achievements").filter((c) => (c.params as { id: string }).id === id).length;
+    mock.stop();
+    mock.account = { ...mock.account!, username: "somebody", display_name: "Somebody" };
+    app.retry();
+    await vi.waitFor(() => expect(state().account?.username).toBe("somebody"), 2000);
+    expect(state().profile).toBeNull();
+    await app.loadSet(id);
+    expect(asked("game.achievements").filter((c) => (c.params as { id: string }).id === id).length).toBeGreaterThan(before);
+  });
+
+  it("starts over with another key, which may be the one that works", async () => {
+    const { app, state } = await started();
+    app.store.set({ profile: { state: "error", value: null, error: new ApiError("auth_failed", "no") } });
+    const { round } = state();
+    await app.setWebKey("a-good-one");
+    expect(state().profile).toBeNull();
+    expect(state().round).toBeGreaterThan(round);
   });
 });
 

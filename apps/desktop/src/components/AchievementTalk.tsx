@@ -17,11 +17,12 @@ export function AchievementTalk({ id, tab, onTab }: { id: number; tab: Tab; onTa
   const comments = useAppState((s) => s.comments[id]);
   const recent = useAppState((s) => s.recent[id]);
   const me = useAppState((s) => s.account?.username);
+  const round = useAppState((s) => s.round);
 
   useEffect(() => {
     const timer = setTimeout(() => void (tab === "comments" ? loadComments(id) : loadRecent(id)), REST);
     return () => clearTimeout(timer);
-  }, [id, tab, loadComments, loadRecent]);
+  }, [id, tab, loadComments, loadRecent, round]);
   useLayoutEffect(() => {
     const panel = root.current?.querySelector('[role="tabpanel"]');
     if (panel) panel.scrollTop = 0;
