@@ -87,7 +87,7 @@ describe("the settings", () => {
   it("open where you left them", async () => {
     const { user } = await open();
     await card("Lantern of Ossel");
-    await user.keyboard("{Control>}3{/Control}");
+    await user.keyboard("{Control>}4{/Control}");
     await user.click(await button("Language"));
     await user.keyboard("{Control>}1{/Control}");
     await heading(/Library/);

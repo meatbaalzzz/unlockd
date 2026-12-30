@@ -410,6 +410,20 @@ export class App {
       () => this.client.call("game.achievements", { id: gameId }),
     );
 
+  /**
+   * The sets of the shelf where you have something, for whoever looks for your best. One at a time,
+   * those not read in this run, and no more than a dozen: each question reaches RetroAchievements.
+   */
+  loadShelfSets = async (): Promise<void> => {
+    const { games, progress } = this.store.get();
+    const wanted = games?.filter((g) => g.ra && progress[g.ra.game_id]?.unlocked).slice(0, 12) ?? [];
+    for (const { id } of wanted) {
+      if (!this.store.get().sets[id]?.value) await this.loadSet(id);
+      const loaded = this.store.get().sets[id];
+      if (loaded?.state === "error" && loaded.error.code !== "not_found") return;
+    }
+  };
+
   // The web API --------------------------------------------------------------
   // `load…` asks when there is nothing recent, `fresh` in any case. None of them rejects: the
   // failure is in the state, next to the last good value.

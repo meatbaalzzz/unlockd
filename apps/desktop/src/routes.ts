@@ -16,7 +16,7 @@ export type Route =
 export type Place = "library" | "profile" | "integrations" | "settings";
 
 /** What the rail lists, from top to bottom. */
-export const MENU: readonly Place[] = ["library", "integrations", "settings"];
+export const MENU: readonly Place[] = ["library", "profile", "integrations", "settings"];
 
 const ORDER: Record<Place, number> = { library: 0, profile: 1, integrations: 2, settings: 3 };
 

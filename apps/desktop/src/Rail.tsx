@@ -15,11 +15,14 @@ export interface RailProps {
   folded: boolean;
   onFold: () => void;
   onGo: (place: Place) => void;
+  /** From who you are, at the bottom. */
+  onProfile: () => void;
+  /** The same place while there is nobody connected. */
   onAccount: () => void;
 }
 
 /** Folded, it is a column of icons, and each says its name when pointed at or focused. */
-export function Rail({ home, exact, folded, onFold, onGo, onAccount }: RailProps) {
+export function Rail({ home, exact, folded, onFold, onGo, onProfile, onAccount }: RailProps) {
   const { t, number } = useI18n();
   const account = useAppState((s) => s.account);
   const ready = useAppState((s) => s.ready);
@@ -82,7 +85,7 @@ export function Rail({ home, exact, folded, onFold, onGo, onAccount }: RailProps
               <button
                 type="button"
                 className="rail__account"
-                onClick={onAccount}
+                onClick={account ? onProfile : onAccount}
                 data-tip={account ? account.display_name : t("nav.connect")}
                 aria-label={account ? t("nav.account", { name: account.display_name }) : undefined}
               >
