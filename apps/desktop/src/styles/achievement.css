@@ -459,3 +459,52 @@
 .talk__one--ghost > div > i:first-child {
   width: 96px;
 }
+
+/* The end of a game's page -------------------------------------------------- */
+.community {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px;
+}
+
+/* About what comes, so that the page does not grow under the wheel. */
+.community[data-waiting] {
+  min-height: 320px;
+}
+
+/* One row of the latest. Those that do not fit are not worth a second one. */
+.masters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  column-gap: 20px;
+  overflow: hidden;
+  font-size: var(--text-14);
+}
+
+.masters > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.masters div {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.masters strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.masters time {
+  color: var(--muted);
+  font-size: var(--text-12);
+  white-space: nowrap;
+}

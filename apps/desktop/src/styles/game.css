@@ -1,4 +1,9 @@
 /* A game's page -------------------------------------------------------------- */
+/* Holds what is placed on its own, which would otherwise stretch the window behind the page. */
+.game {
+  position: relative;
+}
+
 .game__top {
   position: relative;
   margin-top: calc(-1 * var(--page-top));

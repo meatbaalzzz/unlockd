@@ -27,6 +27,8 @@ export const achievement: Part<"achievement"> = {
   "achievement.recent.none": "Nadie lo tiene todavía. Podrías ser el primero.",
   "achievement.recent.you": "Tú",
   "achievement.recent.hardcore": "Hardcore",
+  "achievement.masters": "Lo dominaron hace poco",
+  "achievement.masters.note": "En modo hardcore",
   "achievement.order": "Orden",
   "achievement.order.mine": "Conseguidos primero",
   "achievement.order.rarest": "Más raros",

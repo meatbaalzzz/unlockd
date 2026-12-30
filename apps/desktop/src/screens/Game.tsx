@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Game as LibraryGame } from "../client/types";
 import { External } from "../components/External";
 import { GameHead } from "../components/GameHead";
+import { GameTalk } from "../components/GameTalk";
 import { ErrorNotice } from "../components/Notice";
 import { Path } from "../components/PathField";
 import { SetSection } from "../components/SetSection";
@@ -91,6 +92,7 @@ function GameView({ game, onAccount }: { game: LibraryGame; onAccount: () => voi
           />
         ) : null}
         <Files game={game} />
+        {game.ra ? <GameTalk gameId={game.ra.game_id} ready={none !== null || Boolean(loaded?.value) || loaded?.state === "error"} /> : null}
         <Unlink game={game} />
       </div>
     </article>
