@@ -19,7 +19,7 @@ use super::{App, SavedLogin, State, no_such_game, now_ms, params, to_value};
 use crate::error::{ApiError, ApiResult, Code};
 use crate::library::{Library, StoredGame, unverified};
 use crate::paths::is_executable;
-use crate::process::{lock, spawn_detached};
+use crate::process::{group_is_gone, lock, spawn_detached};
 use crate::{VERSION, consoles, log, store, text};
 
 /// How long an unlock may normally take to reach the server.
@@ -241,12 +241,16 @@ impl App {
             cmd.current_dir(dir);
         }
         let (weak, game_id, started) = (self.this.clone(), id.to_string(), Instant::now());
-        spawn_detached(&mut cmd, move |_| {
+        // Held until the group is written down, so that its port cannot arrive before.
+        let mut st = lock(&self.state);
+        let group = spawn_detached(&mut cmd, move |_| {
             if let Some(app) = weak.upgrade() {
                 app.game_exited(&game_id, started);
             }
         })?;
-        let mut st = lock(&self.state);
+        // A launcher may end before the game it started, so its group is what counts.
+        st.launched.retain(|group, _| !group_is_gone(*group));
+        st.launched.insert(group, id.to_string());
         if let Some(g) = st.library.get_mut(id) {
             g.last_played = Some(now_ms());
             self.library_changed(&st);

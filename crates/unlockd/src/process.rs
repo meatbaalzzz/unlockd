@@ -10,9 +10,10 @@ use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use rustix::io::Errno;
 use rustix::process::{
-    DumpableBehavior, Resource, Rlimit, Signal, getpid, getrlimit, kill_process,
-    set_dumpable_behavior, setrlimit,
+    DumpableBehavior, Pid, Resource, Rlimit, Signal, getpgid, getpid, getrlimit, kill_process,
+    set_dumpable_behavior, setrlimit, test_kill_process_group,
 };
 
 use crate::log;
@@ -117,6 +118,18 @@ pub fn spawn_detached(
         log!("warning: cannot watch process {pid}: {e}");
     }
     Ok(pid)
+}
+
+/// The process group of the program behind a session, whose id starts with its pid.
+/// `spawn_detached` gives each program its own group, and what it starts stays in it.
+pub fn session_group(session_id: &str) -> Option<u32> {
+    let pid = Pid::from_raw(session_id.split_once('-')?.0.parse().ok()?)?;
+    getpgid(Some(pid)).ok()?.as_raw_pid().try_into().ok()
+}
+
+pub fn group_is_gone(group: u32) -> bool {
+    let group = i32::try_from(group).ok().and_then(Pid::from_raw);
+    group.is_none_or(|g| test_kill_process_group(g) == Err(Errno::SRCH))
 }
 
 const GRAPHICAL: &[&str] = &[

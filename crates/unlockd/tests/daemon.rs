@@ -877,6 +877,33 @@ fn secrets_stay_out_of_core_dumps_but_children_can_dump() {
 }
 
 #[test]
+fn a_port_belongs_to_the_game_it_was_started_from() {
+    let mut w = World::new("launched");
+    let (rom, _) = w.known_rom();
+    // The launcher ends before the game does, and nothing in the port's name helps.
+    let game = w.demo_game("--name 'Port 7' --id port-7 --hash none --wait 5 --hold 20");
+    let launcher = w.script(
+        "game/launcher.sh",
+        &format!("'{}' & exit 0", game.display()),
+    );
+    w.start();
+    let mut c = w.client();
+    c.ok("events.subscribe", json!({}));
+    c.login();
+    let g = c.ok(
+        "library.add",
+        json!({"name": "My Quest", "rom": rom, "executable": launcher}),
+    );
+    c.ok("library.launch", json!({"id": g["id"]}));
+    let s = c.event("session.started", |_| true);
+    assert_eq!(s["game"]["id"], g["id"]);
+    let u = c.event("achievement.unlocked", |_| true);
+    assert_eq!(u["game"]["id"], g["id"], "found through the game's ROM");
+    let games = c.ok("library.list", json!({}));
+    assert_eq!(games.as_array().unwrap().len(), 1, "{games}");
+}
+
+#[test]
 fn a_change_that_cannot_be_saved_does_not_happen() {
     if rustix::process::geteuid().is_root() {
         return; // Permissions do not stop root.

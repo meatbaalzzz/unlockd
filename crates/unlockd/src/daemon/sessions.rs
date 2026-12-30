@@ -93,12 +93,15 @@ impl App {
         let mut st = lock(&self.state);
         let port = &info.port;
         let hash = info.hash.as_deref().or(port.rom_hash.as_deref());
-        let found = st.library.match_port(&PortKey {
-            port_id: &port.port_id,
-            port_name: &port.port_name,
-            console_id: port.console_id,
-            hash,
-        });
+        let found = st.match_port(
+            &port.session_id,
+            &PortKey {
+                port_id: &port.port_id,
+                port_name: &port.port_name,
+                console_id: port.console_id,
+                hash,
+            },
+        );
         let game_id = match found {
             Some(g) => g.id.clone(),
             None => {

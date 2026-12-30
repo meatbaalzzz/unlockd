@@ -108,7 +108,7 @@ impl StoredGame {
     }
 
     /// True if the port may belong to this game, going by what is already recorded.
-    fn accepts(&self, port: &PortKey) -> bool {
+    pub fn accepts(&self, port: &PortKey) -> bool {
         self.port_id.as_deref().is_none_or(|id| id == port.port_id)
     }
 

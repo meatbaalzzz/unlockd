@@ -102,11 +102,16 @@ export class App {
   }
 
   async start(): Promise<void> {
-    const now = await this.client.transport.connect({
-      connection: (connection) => this.#connection(connection),
+    // News can overtake the answer, which would then put an older state back.
+    let news = false;
+    const then = await this.client.transport.connect({
+      connection: (connection) => {
+        news = true;
+        this.#connection(connection);
+      },
       event: (event) => this.#event(event),
     });
-    this.#connection(now);
+    if (!news) this.#connection(then);
   }
 
   #connection(connection: Connection): void {
