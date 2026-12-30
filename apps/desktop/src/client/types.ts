@@ -79,6 +79,8 @@ export interface Achievement {
 export interface Pictures {
   /** The front of its box, in whatever shape it was sold. */
   boxart_url: string | null;
+  /** Its title screen, and a moment of the game. */
+  title_url: string | null;
   screenshot_url: string | null;
 }
 

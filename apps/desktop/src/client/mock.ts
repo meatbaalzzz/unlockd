@@ -101,7 +101,7 @@ function crop(name: string, shape: "cover" | "wide", width: number, height: numb
 /** Boxes come in every shape: lying down, square and standing. */
 function photos(name: string): Pictures {
   const [shape, width, height] = ([["wide", 80, 56], ["wide", 56, 56], ["cover", 48, 66]] as const)[name.length % 3]!;
-  return { boxart_url: crop(name, shape, width, height, 5), screenshot_url: crop(`${name} 1-1`, "wide", 64, 56) };
+  return { boxart_url: crop(name, shape, width, height, 5), title_url: crop(name, "wide", 64, 56), screenshot_url: crop(`${name} 1-1`, "wide", 64, 56) };
 }
 
 export type Scene =
@@ -573,7 +573,7 @@ export class MockTransport implements Transport {
     });
     const sum = (list: Achievement[]) => list.reduce((points, a) => points + a.points, 0);
     return {
-      ra, boxart_url: null, screenshot_url: null, achievements, total_points: sum(achievements), earned_points: sum(achievements.filter((a) => a.unlocked)), unlocked,
+      ra, boxart_url: null, title_url: null, screenshot_url: null, achievements, total_points: sum(achievements), earned_points: sum(achievements.filter((a) => a.unlocked)), unlocked,
       players, median_beat: (6 + pick(seed, 20)) * HOUR, median_complete: (28 + pick(seed, 45)) * HOUR,
     };
   }

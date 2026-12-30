@@ -168,7 +168,9 @@ const GameCard = memo(function GameCard({ game, known, first, onOpen }: {
         data-opens={`shelf:${game.id}`}
         onClick={() => onOpen(game, cover.current?.querySelector(".cover") ?? null)}
       >
-        <CompletedFrame complete={complete}><Cover name={game.name} src={game.art.capsule} boxart={boxart} spot={`shelf:${game.id}`} /></CompletedFrame>
+        <span className="card__place">
+          <CompletedFrame complete={complete}><Cover name={game.name} src={game.art.capsule} boxart={boxart} spot={`shelf:${game.id}`} /></CompletedFrame>
+        </span>
         <span className="card__name">{game.name}</span>
         {need.kind === "progress" ? (
           <span className="card__progress" data-full={need.progress.unlocked === need.progress.total ? "" : undefined}>

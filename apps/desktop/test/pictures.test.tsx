@@ -14,20 +14,25 @@ function arrive(image: HTMLImageElement, width: number, height: number) {
 }
 
 describe("the cover of a game without one", () => {
-  it("is painted until its box is here, and a box that lies down is shown whole", () => {
-    const { container } = render(<Cover name="Harbour" src={null} boxart="box.png" />);
+  const cover = (container: HTMLElement) => container.querySelector<HTMLElement>(".cover")!;
+
+  it("is painted until its box is here, and a box that lies down keeps its shape", () => {
+    const { container, unmount } = render(<Cover name="Harbour" src={null} boxart="lying.png" />);
     expect(container.querySelector(".cover__name")).toBeTruthy();
-    arrive(img(container, "cover__box")!, 512, 357);
+    arrive(img(container, "cover__box")!, 512, 256);
     expect(container.querySelector(".cover__name")).toBeNull();
-    expect(img(container, "cover__box")!.dataset["fit"]).toBe("contain");
-    expect(img(container, "cover__blur")).toBeTruthy();
+    expect(cover(container).dataset["box"]).toBe("lying");
+    expect(cover(container).style.getPropertyValue("--shape")).toBe("2");
+    unmount();
+    // The next time nothing moves.
+    expect(cover(render(<Cover name="Harbour" src={null} boxart="lying.png" />).container).dataset["box"]).toBe("lying");
   });
 
   it("is filled by a box that stands", () => {
-    const { container } = render(<Cover name="Harbour" src={null} boxart="box.png" />);
+    const { container } = render(<Cover name="Harbour" src={null} boxart="standing.png" />);
     arrive(img(container, "cover__box")!, 360, 512);
-    expect(img(container, "cover__box")!.dataset["fit"]).toBe("cover");
-    expect(img(container, "cover__blur")).toBeNull();
+    expect(container.querySelector(".cover__name")).toBeNull();
+    expect(cover(container).dataset["box"]).toBeUndefined();
   });
 
   it("falls back from one picture to the next", () => {
@@ -39,11 +44,16 @@ describe("the cover of a game without one", () => {
     expect(container.querySelector(".cover__name")!.textContent).toBe("Harbour");
   });
 
-  it("has a moment of the game behind its heading", () => {
-    const { container } = render(<Hero name="Harbour" src={null} screenshot="play.png" />);
+  it("has its screens behind its heading, once all of them are here", () => {
+    const pictures = { boxart_url: null, title_url: "title.png", screenshot_url: "play.png" };
+    const { container } = render(<Hero name="Harbour" src={null} pictures={pictures} />);
+    const [play, title] = container.querySelectorAll<HTMLImageElement>(".hero__strip > img");
+    expect([play!.getAttribute("src"), title!.getAttribute("src")]).toEqual(["play.png", "title.png"]);
+    fireEvent.load(play!);
     expect(container.querySelector("svg")).toBeTruthy();
-    fireEvent.load(img(container, "hero__shot")!);
+    fireEvent.error(title!);
     expect(container.querySelector("svg")).toBeNull();
+    expect(container.querySelector('[src="title.png"]')).toBeNull();
   });
 });
 

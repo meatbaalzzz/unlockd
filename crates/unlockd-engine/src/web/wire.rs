@@ -306,6 +306,7 @@ wire! {
         title: String = "title",
         icon: String = "imageicon",
         boxart: String = "imageboxart",
+        title_screen: String = "imagetitle",
         screenshot: String = "imageingame",
         players: u32 = "numdistinctplayers",
         median_beat: u32 = "mediantimetobeat",

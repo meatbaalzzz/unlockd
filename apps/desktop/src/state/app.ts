@@ -390,14 +390,14 @@ export class App {
     if (loaded.value) {
       this.#progress(loaded.value.ra.game_id, loaded.value.unlocked, loaded.value.achievements.length);
       // Without a key it says nothing about them.
-      if (loaded.value.boxart_url || loaded.value.screenshot_url) this.#picture(loaded.value);
+      if (loaded.value.boxart_url || loaded.value.title_url || loaded.value.screenshot_url) this.#picture(loaded.value);
     }
   }
 
-  #picture({ ra, boxart_url, screenshot_url }: AchievementSet): void {
+  #picture({ ra, boxart_url, title_url, screenshot_url }: AchievementSet): void {
     const known = this.store.get().pictures[ra.game_id];
-    if (known && known.boxart_url === boxart_url && known.screenshot_url === screenshot_url) return;
-    this.store.set((s) => ({ pictures: { ...s.pictures, [ra.game_id]: { boxart_url, screenshot_url } } }));
+    if (known && known.boxart_url === boxart_url && known.title_url === title_url && known.screenshot_url === screenshot_url) return;
+    this.store.set((s) => ({ pictures: { ...s.pictures, [ra.game_id]: { boxart_url, title_url, screenshot_url } } }));
     this.#write(PICTURES_KEY, this.store.get().pictures);
   }
 

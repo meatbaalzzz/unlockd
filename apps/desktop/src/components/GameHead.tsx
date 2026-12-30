@@ -30,7 +30,7 @@ export function GameHead({ name, gameId, art, facts, set, waiting = false, child
   const known = facts.filter(Boolean);
   return (
     <header className="game__top">
-      <Hero className="game__hero" name={name} src={art?.hero ?? null} screenshot={pictures.screenshot_url} />
+      <Hero className="game__hero" name={name} src={art?.hero ?? null} pictures={pictures} />
       <Back />
       <div className="game__head" data-glide="">
         <div className="game__cover">
@@ -64,7 +64,7 @@ export function GameHead({ name, gameId, art, facts, set, waiting = false, child
   );
 }
 
-/** Says where it leads: the page you came from. */
+/** To the page you came from. Its name is there for those who do not see where they are. */
 function Back() {
   const { t } = useI18n();
   const nav = useNav();
@@ -76,7 +76,7 @@ function Back() {
   return (
     <button type="button" className="game__back" data-glide="" aria-label={t("nav.back", { page: name })} onClick={nav.back}>
       <Icon name="chevron-left" size={16} />
-      {name}
+      {t("common.back")}
     </button>
   );
 }

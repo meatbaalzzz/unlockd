@@ -162,6 +162,7 @@ impl App {
             return;
         };
         set.boxart_url = more.boxart_url;
+        set.title_url = more.title_url;
         set.screenshot_url = more.screenshot_url;
         set.players = more.players;
         set.median_beat = more.median_beat;

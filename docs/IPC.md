@@ -36,7 +36,7 @@ type Game = {
 type Achievement = { id: number; title: string; description: string; points: number; badge_url: string;
   badge_locked_url: string; unlocked: boolean; unlocked_at: number | null; rarity: number | null /* % of players, any mode */;
   unlocks: number | null /* players who have it, any mode */; type: "progression" | "win" | "missable" | null };
-type AchievementSet = { ra: RaGame; boxart_url: string | null; screenshot_url: string | null;   // both need a web API key
+type AchievementSet = { ra: RaGame; boxart_url: string | null; title_url: string | null; screenshot_url: string | null;   // need a web API key
   achievements: Achievement[]; total_points: number; earned_points: number; unlocked: number;
   players: number | null; median_beat: number | null; median_complete: number | null };   // seconds, casual
 type Session = { id: string; game: Game | null; port_name: string; port_version: string;

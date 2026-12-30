@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import type { Art, Pictures } from "../client/types";
 import { useApp, useAppState } from "./context";
 
-const NONE: Pictures = { boxart_url: null, screenshot_url: null };
+const NONE: Pictures = { boxart_url: null, title_url: null, screenshot_url: null };
 
 /**
  * What RetroAchievements has of a game that brings no cover of its own. It comes with the game's set,

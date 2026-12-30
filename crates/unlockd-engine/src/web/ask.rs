@@ -148,6 +148,7 @@ impl Web {
         AchievementSet {
             ra: self.game(info.id, &info.title, &info.icon),
             boxart_url: self.shot(&info.boxart),
+            title_url: self.shot(&info.title_screen),
             screenshot_url: self.shot(&info.screenshot),
             total_points: achievements.iter().map(|a| a.points).sum(),
             earned_points: earned().map(|a| a.points).sum(),

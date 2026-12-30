@@ -41,7 +41,7 @@ export function LiveStrip({ session, onOpen, onAccount }: {
 
   return (
     <section className="live" aria-labelledby={label}>
-      <Hero className="live__hero" name={name} src={game?.art.hero ?? null} screenshot={pictures.screenshot_url} />
+      <Hero className="live__hero" name={name} src={game?.art.hero ?? null} pictures={pictures} />
       <div className="live__cover" ref={cover}>
         <CompletedFrame complete={total > 0 && session.unlocked === total}>
           <Cover name={name} src={game?.art.capsule ?? null} boxart={pictures.boxart_url} spot={`live:${session.id}`} />

@@ -269,6 +269,9 @@
   overflow: hidden;
   border-radius: var(--radius-panel);
   background: #0f1028;
+  /* Always a layer of its own. Were it one only while the toast moves, WebKit would lay out the layers
+     of all that follows again, and for a moment they would be empty. */
+  will-change: transform;
 }
 
 .preview__screen {

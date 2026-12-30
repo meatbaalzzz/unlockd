@@ -47,27 +47,37 @@
 }
 
 /* A photograph waits, unseen, until it is whole. */
-.cover__box:not([data-fit]),
-.hero__shot:not([data-shown]) {
+.cover > .cover__box[data-waiting],
+.hero__strip[data-waiting] {
   opacity: 0;
 }
 
-.cover > .cover__box[data-fit="contain"] {
-  object-fit: contain;
+/* A box that lies down or is square, as it is: nothing cut, nothing around it. */
+.cover[data-box] {
+  aspect-ratio: var(--shape);
+  border-radius: 3px;
 }
 
-/* Larger than the cover, so that the blur has no edges. */
-.cover > .cover__blur {
-  inset: -15%;
-  width: 130%;
-  height: 130%;
+/* From the right, so that the first two are in sight whatever the window. */
+.hero__strip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 4px;
+  background: #0f1014;
+}
+
+.hero__strip > img {
+  flex: none;
+  width: auto;
   max-width: none;
-  filter: blur(10px) brightness(0.55);
+  height: 100%;
 }
 
-/* Games of these consoles are a few hundred pixels wide. */
-.hero > .hero__shot {
-  image-rendering: pixelated;
+/* Those that come again only fill what is left. */
+.hero__strip > [data-again] {
+  opacity: 0.28;
 }
 
 /* The spine label of a game that has no box. */

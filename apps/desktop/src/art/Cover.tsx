@@ -1,5 +1,6 @@
 import { PixelSvg } from "@unlockd/ui";
-import { memo, useState, type SyntheticEvent } from "react";
+import { memo, useState, type CSSProperties, type SyntheticEvent } from "react";
+import type { Pictures } from "../client/types";
 import { paintScene } from "./scene";
 
 /** In hundredths of the cover's width, so that the longest word stays in one piece. */
@@ -14,10 +15,18 @@ function useUnbroken(): [(url: string | null | undefined) => string | null, (url
   return [(url) => (url && !broken.includes(url) ? url : null), (url) => setBroken((now) => [...now, url])];
 }
 
-/** Wider than this, cutting a box to the shape of a cover would leave half of it out. */
-const NARROW = 0.85;
+/** The shape of a cover, and how far from it a box may be and still be cut to it. */
+const COVER = 2 / 3;
+const NARROW = 0.78;
 
-/** The game's own cover, its box, or a painted one with its name on it. Decorative: the name is written nearby. */
+/** The shape of each box already seen, so that it has its place from the first moment. */
+const shapes = new Map<string, number>();
+
+/**
+ * The game's own cover, its box, or a painted one with its name on it. A box that does not stand like
+ * a cover keeps its own shape: `data-box` says so, and the page decides how large it may be.
+ * Decorative: the name is written nearby.
+ */
 export const Cover = memo(function Cover({ name, src, boxart = null, spot, className = "" }: {
   name: string;
   src: string | null;
@@ -28,9 +37,22 @@ export const Cover = memo(function Cover({ name, src, boxart = null, spot, class
   className?: string;
 }) {
   const [unbroken, setBroken] = useUnbroken();
+  const [, setSeen] = useState<string | null>(null);
   const image = unbroken(src);
+  const box = image ? null : unbroken(boxart);
+  const shape = box ? shapes.get(box) : undefined;
+  const own = shape !== undefined && shape > NARROW ? shape : null;
+  const measure = ({ currentTarget: { naturalWidth, naturalHeight } }: SyntheticEvent<HTMLImageElement>) => {
+    if (!box) return;
+    shapes.set(box, naturalWidth / naturalHeight || COVER);
+    setSeen(box);
+  };
   return (
-    <span className={`cover ${className}`} data-cover={spot} aria-hidden="true">
+    <span
+      className={`cover ${className}`} data-cover={spot} data-box={own ? (own > 1.2 ? "lying" : "square") : undefined} aria-hidden="true"
+      // As much picture as a cover has: a lower box is wider.
+      style={own ? { "--shape": own, "--wide": Math.sqrt(own / COVER) } as CSSProperties : undefined}
+    >
       {image ? (
         <img
           src={image}
@@ -41,57 +63,54 @@ export const Cover = memo(function Cover({ name, src, boxart = null, spot, class
           data-pixelated={image.startsWith("data:image/svg") ? "" : undefined}
           onError={() => setBroken(image)}
         />
-      ) : (
-        <Box key={boxart} name={name} src={unbroken(boxart)} onBroken={setBroken} />
-      )}
-    </span>
-  );
-});
-
-/** Painted until the photograph is here. A box that lies down is shown whole, over a blur of itself. */
-function Box({ name, src, onBroken }: { name: string; src: string | null; onBroken: (url: string) => void }) {
-  const [fit, setFit] = useState<"cover" | "contain" | null>(null);
-  const measure = ({ currentTarget: { naturalWidth, naturalHeight } }: SyntheticEvent<HTMLImageElement>) =>
-    setFit(naturalWidth / naturalHeight > NARROW ? "contain" : "cover");
-  return (
-    <>
-      {src && fit ? null : (
+      ) : null}
+      {!image && shape === undefined ? (
         <>
           <PixelSvg art={paintScene(name, "cover")} preserveAspectRatio="xMidYMid slice" />
           <span className="cover__name" style={{ background: paintScene(name, "cover").band, fontSize: `${nameSize(name)}cqw` }}>{name}</span>
         </>
-      )}
-      {src && fit === "contain" ? <img className="cover__blur" src={src} alt="" draggable={false} /> : null}
-      {src ? (
+      ) : null}
+      {box ? (
         <img
-          className="cover__box" src={src} alt="" loading="lazy" decoding="async" draggable={false}
-          data-fit={fit ?? undefined} onLoad={measure} onError={() => onBroken(src)}
+          key={box} className="cover__box" src={box} alt="" loading="lazy" decoding="async" draggable={false}
+          data-waiting={shape === undefined ? "" : undefined} onLoad={measure} onError={() => setBroken(box)}
         />
       ) : null}
-    </>
+    </span>
   );
-}
+});
 
-/** The wide picture behind a game's heading: its own, a moment of the game, or a painted one. */
-export const Hero = memo(function Hero({ name, src, screenshot = null, className = "" }: {
-  name: string; src: string | null; screenshot?: string | null; className?: string;
+/** Enough to go from one side to the other of a very wide window. */
+const STRIPS = [0, 1, 2, 3, 4];
+
+/**
+ * The wide picture behind a game's heading: its own, a strip of its screens, or a painted one. The
+ * screens of these consoles are a few hundred pixels wide: whole and side by side they stay sharp.
+ */
+export const Hero = memo(function Hero({ name, src, pictures = null, className = "" }: {
+  name: string; src: string | null; pictures?: Pictures | null; className?: string;
 }) {
   const [unbroken, setBroken] = useUnbroken();
-  const [shown, setShown] = useState<string | null>(null);
+  const [here, setHere] = useState<readonly string[]>([]);
   const image = unbroken(src);
-  const shot = image ? null : unbroken(screenshot);
+  const screens = image ? [] : [pictures?.screenshot_url, pictures?.title_url].map(unbroken).filter((url) => url !== null);
+  const ready = screens.length > 0 && screens.every((url) => here.includes(url));
   return (
     <span className={`hero ${className}`} aria-hidden="true">
       {image ? (
         <img src={image} alt="" decoding="async" draggable={false} onError={() => setBroken(image)} />
-      ) : shot && shown === shot ? null : (
+      ) : ready ? null : (
         <PixelSvg art={paintScene(name, "wide")} preserveAspectRatio="xMidYMid slice" />
       )}
-      {shot ? (
-        <img
-          className="hero__shot" src={shot} alt="" decoding="async" draggable={false}
-          data-shown={shown === shot ? "" : undefined} onLoad={() => setShown(shot)} onError={() => setBroken(shot)}
-        />
+      {screens.length > 0 ? (
+        <span className="hero__strip" data-waiting={ready ? undefined : ""}>
+          {STRIPS.flatMap((n) => screens.map((url) => (
+            <img
+              key={`${n} ${url}`} src={url} alt="" decoding="async" draggable={false} data-again={n > 0 ? "" : undefined}
+              onLoad={n > 0 ? undefined : () => setHere((now) => [...now, url])} onError={n > 0 ? undefined : () => setBroken(url)}
+            />
+          )))}
+        </span>
       ) : null}
     </span>
   );

@@ -1295,6 +1295,7 @@ fn games_and_achievements_are_shown_without_their_logic() {
     let set = c.ok("ra.set", json!({"game_id": 9002}));
     assert_eq!(set["ra"]["icon_url"], format!("{url}/Images/9002.png"));
     assert_eq!(set["boxart_url"], format!("{url}/Images/box9002.png"));
+    assert_eq!(set["title_url"], format!("{url}/Images/title9002.png"));
     assert_eq!(set["screenshot_url"], format!("{url}/Images/play9002.png"));
     assert_eq!(
         (&set["unlocked"], &set["players"]),
