@@ -1,9 +1,12 @@
-import { Button, Icon, Led, Progress, SegmentedControl, TextField } from "@unlockd/ui";
-import { memo, useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
+import { Button, CompletedFrame, Icon, Led, Progress, Reveal, SegmentedControl, TextField } from "@unlockd/ui";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Cover } from "../art/Cover";
 import type { Game } from "../client/types";
+import { Arriving, useSettled } from "../components/Arriving";
 import { Notice } from "../components/Notice";
 import { useI18n } from "../i18n";
+import { glide } from "../motion";
 import { useFade, useKept, useNav } from "../nav";
 import type { Progress as Known } from "../state/app";
 import { useApp, useAppState } from "../state/context";
@@ -17,6 +20,9 @@ export interface LibraryProps {
 }
 
 const FILTERS: readonly LibraryFilter[] = ["all", "ready", "attention"];
+
+/** The bars grow with the shelf's entrance, once in each run. */
+let seen = false;
 
 export function Library({ onAdd, onQuiver, onAccount }: LibraryProps) {
   const { t, error: explain } = useI18n();
@@ -38,6 +44,12 @@ export function Library({ onAdd, onQuiver, onAccount }: LibraryProps) {
     [shelf, wanted, filter, progress],
   );
 
+  const settled = useSettled();
+  const [first] = useState(!seen);
+  useEffect(() => {
+    if (shelf.length > 0) seen = true;
+  }, [shelf]);
+
   if (failed && !games) {
     return (
       <div className="down" role="alert">
@@ -53,7 +65,9 @@ export function Library({ onAdd, onQuiver, onAccount }: LibraryProps) {
 
   return (
     <div className="library">
-      {sessions.map((session) => <LiveStrip key={session.id} session={session} onOpen={onOpen} onAccount={onAccount} />)}
+      {sessions.map((session) => (
+        <Arriving key={session.id} still={!settled()}><LiveStrip session={session} onOpen={onOpen} onAccount={onAccount} /></Arriving>
+      ))}
 
       <header className="library__head">
         <h1 tabIndex={-1} data-glide="">
@@ -87,23 +101,27 @@ export function Library({ onAdd, onQuiver, onAccount }: LibraryProps) {
         </div>
       </header>
 
-      {warnings.length > 0 ? <Warnings warnings={warnings} /> : null}
+      {warnings.length > 0 ? <Warnings warnings={warnings} still={!settled()} /> : null}
       {ready && !account ? (
-        <Notice tone="attention" actions={<Button variant="primary" size="sm" onClick={onAccount}>{t("library.connect")}</Button>}>
-          <p>{t("library.loggedOut")}</p>
-        </Notice>
+        <Arriving still={!settled()}>
+          <Notice tone="attention" actions={<Button variant="primary" size="sm" onClick={onAccount}>{t("library.connect")}</Button>}>
+            <p>{t("library.loggedOut")}</p>
+          </Notice>
+        </Arriving>
       ) : null}
-      {account && server === "offline" ? <Notice tone="attention" live><p>{t("library.offline")}</p></Notice> : null}
+      {account && server === "offline" ? (
+        <Arriving still={!settled()}><Notice tone="attention" live><p>{t("library.offline")}</p></Notice></Arriving>
+      ) : null}
 
       <div ref={results}>
         {!games ? (
           <Skeleton label={t("common.loading")} />
         ) : shown.length > 0 ? (
-          <ul className="shelf">
+          <Reveal as="ul" name="shelf" className="shelf">
             {shown.map((game) => (
-              <GameCard key={game.id} game={game} known={game.ra ? progress[game.ra.game_id] : undefined} onOpen={onOpen} />
+              <GameCard key={game.id} game={game} known={game.ra ? progress[game.ra.game_id] : undefined} first={first} onOpen={onOpen} />
             ))}
-          </ul>
+          </Reveal>
         ) : (
           <div className="blank" role="status">
             <h2>{t("library.none.title")}</h2>
@@ -127,10 +145,18 @@ export function Library({ onAdd, onQuiver, onAccount }: LibraryProps) {
 /** The cover is the one that travels into the page. */
 export type OpenGame = (game: Game, cover: Element | null) => void;
 
-const GameCard = memo(function GameCard({ game, known, onOpen }: { game: Game; known: Known | undefined; onOpen: OpenGame }) {
+const GameCard = memo(function GameCard({ game, known, first, onOpen }: {
+  game: Game;
+  known: Known | undefined;
+  first: boolean;
+  onOpen: OpenGame;
+}) {
   const { t } = useI18n();
   const cover = useRef<HTMLButtonElement>(null);
   const need = needOf(game, game.ra && known ? { [game.ra.game_id]: known } : {});
+  const complete = known !== undefined && known.total > 0 && known.unlocked === known.total;
+  // Numbers that arrive while you look grow too. Those you already knew stay as they were.
+  const [knew] = useState(known !== undefined);
   return (
     <li className="card" data-need={need.kind} data-glide="">
       <button
@@ -140,13 +166,13 @@ const GameCard = memo(function GameCard({ game, known, onOpen }: { game: Game; k
         data-opens={`shelf:${game.id}`}
         onClick={() => onOpen(game, cover.current?.querySelector(".cover") ?? null)}
       >
-        <Cover name={game.name} src={game.art.capsule} spot={`shelf:${game.id}`} />
+        <CompletedFrame complete={complete}><Cover name={game.name} src={game.art.capsule} spot={`shelf:${game.id}`} /></CompletedFrame>
         <span className="card__name">{game.name}</span>
         {need.kind === "progress" ? (
           <span className="card__progress" data-full={need.progress.unlocked === need.progress.total ? "" : undefined}>
             <span className="u-visually-hidden">{t("need.progress", { unlocked: need.progress.unlocked, total: need.progress.total })}</span>
             <span className="u-count" aria-hidden="true">{need.progress.unlocked}/{need.progress.total}</span>
-            <span className="card__bar" aria-hidden="true"><Progress label="" value={need.progress.unlocked} max={need.progress.total} mastery /></span>
+            <span className="card__bar" aria-hidden="true"><Progress label="" value={need.progress.unlocked} max={need.progress.total} mastery grow={first || !knew} /></span>
           </span>
         ) : (
           <span className="card__need" data-fixable={need.kind === "needs" && need.fixable ? "" : undefined}>
@@ -158,18 +184,22 @@ const GameCard = memo(function GameCard({ game, known, onOpen }: { game: Game; k
   );
 });
 
-function Warnings({ warnings }: { warnings: readonly string[] }) {
+function Warnings({ warnings, still }: { warnings: readonly string[]; still: boolean }) {
   const { t } = useI18n();
   const [hidden, setHidden] = useState(false);
   if (hidden) return null;
+  // What was under it takes its place instead of jumping there.
+  const dismiss = () => glide([...document.querySelectorAll<HTMLElement>(".library [data-glide]")], () => flushSync(() => setHidden(true)));
   return (
-    <Notice
-      tone="attention"
-      title={t("library.warnings", { n: warnings.length })}
-      actions={<Button size="sm" variant="quiet" onClick={() => setHidden(true)}>{t("common.dismiss")}</Button>}
-    >
-      <ul className="notice__list" lang="en">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
-    </Notice>
+    <Arriving still={still}>
+      <Notice
+        tone="attention"
+        title={t("library.warnings", { n: warnings.length })}
+        actions={<Button size="sm" variant="quiet" onClick={dismiss}>{t("common.dismiss")}</Button>}
+      >
+        <ul className="notice__list" lang="en">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+      </Notice>
+    </Arriving>
   );
 }
 

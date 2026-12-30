@@ -66,6 +66,13 @@ describe("the library", () => {
     expect((await card("Quarry Quest")).textContent).toContain("Console not known");
   });
 
+  it("frames what is completed and nothing else", async () => {
+    await open();
+    const done = await card("Copper Canyon Rally");
+    await waitFor(() => expect(done.querySelector("[data-complete]")).toBeTruthy());
+    expect((await card("Moth Kingdom")).querySelector("[data-complete]")).toBeNull();
+  });
+
   it("adds a game by hand", async () => {
     const { mock, user, asked } = await open({ scene: "empty" });
     await user.click(await button("Add one by hand"));
