@@ -7,12 +7,13 @@ Unix socket `$UNLOCKD_RUNTIME_DIR/daemon.sock`, else `$XDG_RUNTIME_DIR/unlockd/d
 - Reply: `{"id": 1, "result": ...}` or `{"id": 1, "error": {"code": "not_found", "message": "..."}}`
 - After `events.subscribe`, the same connection also receives `{"event": "...", "data": ...}`.
 
-Error codes: `bad_request`, `not_found`, `not_logged_in`, `auth_failed`, `network`, `io`, `unsupported`.
+Error codes: `bad_request`, `not_found`, `not_logged_in`, `auth_failed`, `network`, `io`, `unsupported`, `no_web_key`.
 
 ## Types
 
 ```ts
-type Account = { username: string; display_name: string; avatar_url: string | null; points: number; softcore_points: number };
+type Account = { username: string; display_name: string; avatar_url: string | null; points: number; softcore_points: number;
+  web_api: boolean };                                // a web API key is stored. The key itself never leaves the daemon
 type Support =
   | "live"         // a port is connected right now
   | "ready"        // this port has connected before
@@ -33,8 +34,10 @@ type Game = {
   last_played: number | null; play_time: number;      // ms since epoch, seconds
 };
 type Achievement = { id: number; title: string; description: string; points: number; badge_url: string;
-  badge_locked_url: string; unlocked: boolean; unlocked_at: number | null; rarity: number | null; type: "progression" | "win" | "missable" | null };
-type AchievementSet = { ra: RaGame; achievements: Achievement[]; total_points: number; earned_points: number; unlocked: number };
+  badge_locked_url: string; unlocked: boolean; unlocked_at: number | null; rarity: number | null /* % of players, any mode */;
+  unlocks: number | null /* players who have it, any mode */; type: "progression" | "win" | "missable" | null };
+type AchievementSet = { ra: RaGame; achievements: Achievement[]; total_points: number; earned_points: number; unlocked: number;
+  players: number | null; median_beat: number | null; median_complete: number | null };   // seconds, casual
 type Session = { id: string; game: Game | null; port_name: string; port_version: string;
   state: "identifying" | "loading" | "active" | "no_set" | "not_logged_in" | "error"; message: string | null;
   ra: RaGame | null; frames: number; dropped_frames: number; unlocked: number; total: number; started_at: number };
@@ -48,6 +51,24 @@ type QuiverGame = { id: string; name: string; project: string | null; kind: Game
 type Toast = { kind: "achievement" | "mastery" | "connected"; title: string; description: string; points: number | null; badge_url: string | null; game: string | null };
 ```
 
+Read through the web API, with the user's own key:
+
+```ts
+type Award = "beaten-softcore" | "beaten-hardcore" | "completed" | "mastered";
+type Profile = { username: string; avatar_url: string | null; motto: string; member_since: number | null;
+  softcore_points: number; points: number; true_points: number; rank: { position: number; of: number } | null /* hardcore; RetroAchievements publishes no casual rank */;
+  last_game: RaGame | null; rich_presence: string | null };
+type ProfileGame = { ra: RaGame; console: { id: number; name: string }; total: number; unlocked: number; unlocked_hardcore: number;
+  last_unlock_at: number | null; award: Award | null; award_at: number | null };
+type ProfileUnlock = { achievement: Achievement /* always unlocked */; ra: RaGame; console_name: string; at: number; hardcore: boolean };
+type Unlocks = { unlocks: ProfileUnlock[] /* newest first */; next: number | null /* pass as `before` */ };
+type AchievementDetail = { id: number; ra: RaGame; author: string | null; created_at: number | null; modified_at: number | null;
+  unlocks: number; unlocks_hardcore: number; players: number; recent: { user: string; avatar_url: string; at: number; hardcore: boolean }[] /* at most 12, newest first */ };
+type Comment = { user: string; avatar_url: string; at: number; text: string };
+type Comments = { comments: Comment[] /* newest first, 20 at most */; total: number; next: number | null /* pass as `offset` */ };
+type Week = { achievement: Achievement; ra: RaGame; console_name: string; starts_at: number | null };
+```
+
 ## Methods
 
 | Method | Params | Result |
@@ -55,7 +76,15 @@ type Toast = { kind: "achievement" | "mastery" | "connected"; title: string; des
 | `daemon.status` | | `Status` |
 | `daemon.shutdown` | | `null` |
 | `account.login` | `{username, password}` | `Account` |
-| `account.logout` | | `null` |
+| `account.logout` | | `null`. Also forgets the web API key |
+| `account.set_web_key` | `{key: string \| null}` | `Account`. Checks the key first; `null` forgets it |
+| `profile.get` | | `Profile` |
+| `profile.games` | | `ProfileGame[]`, the latest unlock first |
+| `profile.unlocks` | `{before?}` | `Unlocks` |
+| `ra.set` | `{game_id}` | `AchievementSet` of any game, in the library or not |
+| `achievement.detail` | `{id}` | `AchievementDetail` |
+| `achievement.comments` | `{id, offset?}` | `Comments` |
+| `achievement.week` | | `Week` or `null` |
 | `library.list` | | `Game[]` |
 | `library.add` | `{name, executable?, rom?, kind?, console_id?}` | `Game` |
 | `library.link_rom` | `{id, path}` | `Game` |
@@ -68,6 +97,13 @@ type Toast = { kind: "achievement" | "mastery" | "connected"; title: string; des
 | `overlay.preview` | `Partial<Toast>` | `null`. Emits `overlay.toast` |
 | `autostart.get` / `autostart.set` | / `{enabled}` | `{enabled, supported}` |
 | `events.subscribe` | | `null` |
+
+`profile.*`, `ra.set`, `achievement.*` answer `no_web_key` without a key and `auth_failed` when
+RetroAchievements rejects it. `game.achievements` works without one; with one it also fills
+`unlocked_at`, `unlocks`, `players` and the medians, and answers without them if that fails.
+
+The daemon asks the web API one question at a time, keeps answers in memory only, for minutes,
+and never writes the key to a message or a log. `fresh: true` in any of these skips what it keeps.
 
 ## Events
 

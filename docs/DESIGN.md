@@ -41,13 +41,47 @@ Scale: 12, 14, 16, 20, 28, 40, 64, 96. Sentence case everywhere.
 
 ## Motion (GSAP)
 
-- One signature: the **unlock**. A grey badge fills with colour from bottom to top in pixel
-  steps (`steps()` ease), then settles with a small overshoot. Used for real unlocks, theme
-  previews and the landing hero. Nowhere else.
-- Navigation and modals: 180 to 260 ms, `power2.out`, opacity plus at most 12 px. The cover
-  you click travels into the modal (GSAP Flip).
-- No entrance animation on lists the user sees every day.
-- `prefers-reduced-motion`: replace movement with 120 ms fades. `gsap.matchMedia` everywhere.
+Everything moves like one object with a little weight: quick to answer, soft to stop. Four
+gestures, shared through `packages/ui`, and nothing outside them:
+
+| Gesture | For | Feel |
+|---|---|---|
+| **fade** | content replaced in place: tabs, filters, loaded data | 120 ms out, 200 ms in |
+| **slip** | things with a place: pages, the rail, panels that open | 240 to 320 ms, `power3.out`, 16 px at most, from the side they live on |
+| **pop** | things that appear on top: modals, menus, tooltips, chips | from 0.96, 220 ms, a small `back.out` |
+| **press** | anything clickable, under the finger | 0.97, 90 ms |
+
+- The signature stays the **unlock**: a grey badge fills with colour from bottom to top in pixel
+  steps (`steps()` ease), then settles with a small overshoot. Only for real unlocks, theme
+  previews and the landing hero.
+- What you click travels: the cover into the game page, the badge into its dialog, and back.
+- A page enters as one piece. A grid may stagger its first dozen items, 320 ms in total, the first
+  time it is shown in a run, never when you come back to it.
+- Any gesture can be interrupted by the next click. Nothing waits for an animation to end.
+- Animate `transform` and `opacity` only. WebKitGTK repaints everything else.
+- `prefers-reduced-motion`: replace movement with 120 ms fades, sparkles with their still frame.
+
+## Rarity
+
+How many players have an achievement decides how it is displayed. It is the reason to look at a
+badge twice, so it grows from nothing to a small spectacle. Frames and sparkles are pixel art on
+the badge's own grid, never glow, blur or gradients.
+
+| Tier | Players | Badge once unlocked |
+|---|---|---|
+| `common` | 50 % or more | plain |
+| `uncommon` | 20 to 50 % | one-pixel frame |
+| `rare` | 5 to 20 % | stepped frame with lit corners |
+| `epic` | 1 to 5 % | the same, with a pixel glint that crosses it now and then |
+| `legendary` | under 1 % | full pixel frame with sparkles |
+
+- Each tier has a colour (`--tier-*`), AA against every surface in both appearances. Colour never
+  travels alone: the tier is also written.
+- A locked badge shows its tier in words and with a quiet mark, so that rare ones are tempting.
+- Loops run only for what is on screen, at most a dozen at once, and stop when the window is hidden.
+- **Completed**, every achievement of a set, is the top of the pyramid: gold pixel frame on the
+  cover, sparkles, and one full celebration the moment it happens.
+- Reward progress, never punish absence: no streaks that break, countdowns, nagging or fake scarcity.
 
 ## Notification themes
 
@@ -70,15 +104,22 @@ opacity over any game: opacity applies to the background only, never to the text
 
 ## Desktop app
 
-- Left rail: Library, Integrations, Settings, plus the LED with one line of status at the bottom.
+- Left rail: Library, Profile, Integrations, Settings, plus the LED with one line of status at the
+  bottom. It folds to icons (button and Ctrl+B) and remembers it.
 - **Onboarding** (3 steps, skippable): connect account, find games (Quiver or by hand), pick
   a notification.
 - **Library**: cover grid. Under each cover, name and either progress (`12/96`) or the one
   thing it needs. A live session takes the top of the page.
-- **Game modal**: hero art, progress, achievements as a badge grid with list view and
-  filters (all, unlocked, locked). At the very bottom, "Unlink game" with confirmation that
-  files are not touched.
-- **Settings**: Account, Integrations, Appearance, Notifications (theme picker, live preview
+- **Game page**: a full page with a way back, not a dialog. Hero art, progress, what is within
+  reach, achievements as a badge grid with list view, filters and order. At the very bottom,
+  "Unlink game" with confirmation that files are not touched. The same page, without files and
+  play, shows any game of your profile.
+- **Achievement dialog**: opens on a badge. Large badge, tier, how many have it, when you got it;
+  then recent unlocks and comments in tabs, loaded when seen. Arrows walk the set.
+- **Profile**: who you are on RetroAchievements, the games closest to completion, your rarest
+  badges in a showcase, every game and every unlock by day. Needs a web API key, asked for once,
+  with an explanation of where it is; without it the page still shows what the token allows.
+- **Settings**: Account (with the web API key), Integrations, Appearance, Notifications (theme picker, live preview
   on a mock screen, position picker, opacity slider), Language, General, About.
 - Be honest about support. A game whose port does not speak the contract says "This port
   doesn't share its memory yet" and links to how to ask for it. Never imply it works.
