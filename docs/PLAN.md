@@ -22,7 +22,7 @@ plano que no consume nada hasta que se abre un juego.
 2. **La lógica de los logros no se guarda ni se redistribuye.** Vive en memoria durante
    la sesión. Nunca llega a disco, logs, IPC ni interfaz.
 3. **Los cambios de lógica se recogen.** El set se descarga de nuevo en cada sesión.
-4. **User-Agent propio** (`Unlockd/<versión>`). Se registra con RAdmin antes de publicar.
+4. **User-Agent propio** (`Unlockd/<versión>`). Solicitado a RAdmin. Mientras no lo reconozca, RetroAchievements acepta los logros casuales y rechaza los hardcore, que Unlockd no usa.
 5. **Set original sin modificar** y sin condiciones escritas a mano.
 6. **Contraseña nunca almacenada.** Solo el token y, si el usuario la da, su clave de la API web,
    con permisos `0600`. La clave es secreta: nunca sale del daemon.
@@ -85,7 +85,8 @@ parte del anterior y se fusionan en orden.
 | **3. Landing** | Página ES/EN con demo interactiva de temas | Se lee bien en móvil y escritorio, sin afirmaciones falsas |
 | **4. Primer juego real y paquete** | Integración con `snesrecomp`, PKGBUILD, AppImage | Un juego real desbloquea un logro real; instalable en Arch |
 | **4b. Experiencia** | Perfil, página de juego, detalle de logros, rareza y movimiento | Todo lo que un jugador consulta a diario en la web de RA se ve mejor en Unlockd, con datos de la API web y su propia clave |
-| 5. Beta pública | User-Agent registrado, AUR, medición de fiabilidad | Misma partida en emulador y en Unlockd, mismos logros |
+| **5a. Alfa pública** | GitHub Releases, con AppImage y receta para Arch | Se instala, conecta una cuenta y muestra su perfil. Los textos dicen qué falta |
+| 5b. Beta pública | User-Agent reconocido, primer juego real, medición de fiabilidad | Misma partida en emulador y en Unlockd, mismos logros |
 | 6. Expansión | N64ModernRuntime, psxrecomp, ports de Windows con Proton, extensión de GNOME, Flatpak | Por definir según adopción |
 
 ## 5. Publicación y gobierno
@@ -96,7 +97,7 @@ Coste total: 0. Todo sale del propio repositorio, sin constructores web, anuncio
 |---|---|---|
 | Landing | GitHub Pages, `meatbaalzzz.github.io/unlockd`, publicada por GitHub Actions desde `main` | Fase 3 |
 | Descargas (AppImage y sumas SHA-256) | GitHub Releases, generadas al crear una etiqueta `v*` | Fase 4 |
-| Arch Linux | AUR: `unlockd-bin` (binario) y `unlockd-git` (código) | Fase 5, con el User-Agent ya registrado |
+| Arch Linux | `PKGBUILD` en cada versión. AUR (`unlockd-bin`) cuando vuelva a aceptar cuentas nuevas. `unlockd-git` no se publica: convertiría cada fusión en una versión | Fase 5a |
 | Flatpak | Flathub | Fase 6 |
 
 Un dominio propio es lo único que costaría dinero. Es opcional y se puede añadir después.

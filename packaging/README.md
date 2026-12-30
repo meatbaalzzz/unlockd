@@ -25,19 +25,19 @@ Notes for the maintainer. Nothing here needs money or a server.
    people with write access see it.
 4. Download the AppImage and try it. Then write the notes and press Publish.
 
-Before the first public release, the `Unlockd/<version>` User-Agent has to be registered with
-RetroAchievements (see [the plan](../docs/PLAN.md)).
-
 Use versions with numbers and dots only, such as `0.1.0`. makepkg does not accept `-rc1`.
 
 ## Publish to the AUR
 
+On hold: in December 2026 the AUR closed the registration of new accounts. It announces changes in
+the [Arch news](https://archlinux.org/news/). Until then the install guide uses the `PKGBUILD` of
+each release. When the package is in the AUR, change the guide and the README.
+
 Once: create an account at <https://aur.archlinux.org>, add your public SSH key to it, and
-register the packages by cloning them. An empty repository is normal the first time.
+register the package by cloning it. An empty repository is normal the first time.
 
 ```sh
 git clone ssh://aur@aur.archlinux.org/unlockd-bin.git
-git clone ssh://aur@aur.archlinux.org/unlockd-git.git
 ```
 
 For `unlockd-bin`, after each **published** release (the download link does not work while it
@@ -55,8 +55,8 @@ is a draft):
    git push
    ```
 
-`unlockd-git` follows `main` by itself. Push it once, and again only when its dependencies or
-build steps change. Copy `PKGBUILD` and `.SRCINFO` from `aur/unlockd-git`.
+`unlockd-git` is not in the AUR. It builds whatever is on `main`, so publishing it would turn every
+merge into a release. The recipe is here for testing.
 
 The AUR wants a contact in the `# Maintainer:` line. A username is enough if you prefer not to
 publish an email address.

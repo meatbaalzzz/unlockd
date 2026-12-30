@@ -1,37 +1,45 @@
 ---
 title: Install Unlockd
-description: How to build and install Unlockd on Arch Linux and other distributions, update it and remove it.
+description: How to install Unlockd on Arch Linux and other distributions, build it yourself, update it and remove it.
 ---
-There is no release yet. Until there is one, the only way to try Unlockd is to build it yourself.
-
-> **Do not connect your account to a build of your own yet.** RetroAchievements has to recognise Unlockd first. You can look at everything else without an account: press **Skip** on the first screen.
+Unlockd runs on 64-bit Linux. It is an alpha: RetroAchievements does not list it among the clients it recognises yet, and no released port works with it so far.
 
 ## Arch Linux, CachyOS, Manjaro
 
-The repository has a recipe that builds a normal package, so pacman can update and remove it.
+Each release brings a `PKGBUILD`, the recipe of a normal package. It downloads the release, checks it and hands it to pacman.
 
-1. Install the build tools:
+1. Install the packaging tools if you do not have them:
 
    ```sh
-   sudo pacman -S --needed base-devel git
+   sudo pacman -S --needed base-devel
    ```
 
-2. Download the recipe into an empty folder:
+2. Download the recipe into an empty folder and install:
 
    ```sh
-   mkdir unlockd-git && cd unlockd-git
-   curl -O https://raw.githubusercontent.com/meatbaalzzz/unlockd/main/packaging/aur/unlockd-git/PKGBUILD
-   ```
-
-3. Build and install. It takes a few minutes and downloads what it needs:
-
-   ```sh
+   mkdir unlockd && cd unlockd
+   curl -LO https://github.com/meatbaalzzz/unlockd/releases/latest/download/PKGBUILD
    makepkg -si
    ```
 
-Unlockd is now in your applications menu. To update it, run `makepkg -si` again in the same folder.
+Unlockd is now in your applications menu. To update it, repeat the last two commands in the same folder.
 
-## Other distributions
+It is not in the AUR yet, because the AUR is not accepting new accounts at the moment. Any package with this name there is not ours.
+
+## Other distributions: AppImage
+
+1. Download the file that ends in `.AppImage` from the [latest release](https://github.com/meatbaalzzz/unlockd/releases/latest).
+2. Allow it to run. In most file managers that is in its **Properties**. In a terminal:
+
+   ```sh
+   chmod +x Unlockd-*.AppImage
+   ```
+
+3. Open it. To update, download the new file, replace the old one and run `./Unlockd-*.AppImage ctl shutdown` once.
+
+It needs a system about as recent as Ubuntu 24.04.
+
+## Build it yourself
 
 You need stable Rust, a C compiler, Node.js 22 or newer, and the development files of WebKitGTK 4.1 and gtk-layer-shell.
 
@@ -65,7 +73,9 @@ You need stable Rust, a C compiler, Node.js 22 or newer, and the development fil
 ```sh
 unlockctl autostart off
 unlockctl shutdown
-sudo pacman -R unlockd-git
+sudo pacman -R unlockd-bin
 ```
+
+With the AppImage, put its file in front, such as `./Unlockd-*.AppImage ctl shutdown`, and then delete it.
 
 Your settings and library stay in `~/.config/unlockd` and `~/.local/share/unlockd`. Delete both folders if you do not want them. Your achievements are in your RetroAchievements account, so they are safe.

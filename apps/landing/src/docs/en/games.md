@@ -41,9 +41,11 @@ Under each cover you see your progress, or the one thing that is missing.
 
 ## See its achievements
 
-Click a cover to see the whole set. You can show it as a grid or a list, and filter what you have and what is missing.
+Click a cover to open the page of the game. **Within reach** suggests what to go for next. Below is the whole set, as a wall or a list, which you can filter and put in order. The frame of each badge says how rare it is.
 
-![A game's window, with its progress and its achievements](../../assets/docs/en/game.webp)
+Click an achievement to see what it asks for and how many players have it. The arrow keys go to the next one.
+
+![A game's page, with what is within reach and its achievements](../../assets/docs/en/game.webp)
 
 ## Unlink a game
 

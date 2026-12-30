@@ -362,8 +362,8 @@ async function png(file, { width, height, scale, palette }, pixels) {
 }
 
 /** The badges next to the text. Grey is what is still locked in "What works today". */
-const EARNED = ["cartridge", "lantern", "nothing-left", "link-cable", "save-battery", "hand-drawn-map", "memory-card", "small-key"];
-const LOCKED = ["channel-three", "secret-exit", "four-am", "boss-door"];
+const EARNED = ["cartridge", "lantern", "nothing-left", "link-cable", "save-battery", "hand-drawn-map", "memory-card", "small-key", "four-am"];
+const LOCKED = ["channel-three", "secret-exit", "boss-door"];
 
 mkdirSync(out, { recursive: true });
 const top = header();

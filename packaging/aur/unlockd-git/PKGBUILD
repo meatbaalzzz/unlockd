@@ -9,7 +9,7 @@ url='https://github.com/meatbaalzzz/unlockd'
 license=('GPL-3.0-only' 'LicenseRef-GSAP-Standard')
 depends=(
   'cairo'
-  'gcc-libs'
+  'libgcc'
   'gdk-pixbuf2'
   'glib2'
   'glibc'

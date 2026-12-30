@@ -2,7 +2,7 @@ export const en = {
   meta: {
     title: "Unlockd: RetroAchievements for native PC ports",
     description:
-      "An open source Linux app that connects your RetroAchievements account to PC recomps and decomps. In early development, casual mode only, bring your own game.",
+      "An open source Linux app that connects your RetroAchievements account to PC recomps and decomps. In alpha, casual mode only, bring your own game.",
     ogAlt: "A pixel art landscape, half grey and half in colour, under the words Achievements for games that left the emulator.",
   },
   skip: "Skip to content",
@@ -145,7 +145,7 @@ export const en = {
   },
   end: {
     h2: "The first real one is still grey",
-    body: "The next milestone is one real game unlocking one real achievement. If you maintain a port, it could be yours. If you play them, watch the repository: releases will show up there first.",
+    body: "The next milestone is one real game unlocking one real achievement. If you maintain a port, it could be yours. If you play them, watch the repository: it will show up there first.",
     ask: "Suggest a port",
   },
   footer: {

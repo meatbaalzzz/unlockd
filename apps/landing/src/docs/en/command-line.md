@@ -19,7 +19,9 @@ Where a command takes a game, part of its name is enough.
 
 ```sh
 unlockctl login your_username    # asks for the password without showing it
-unlockctl logout
+unlockctl web-key                # asks for your web API key, for the profile
+unlockctl profile                # your points and games
+unlockctl logout                 # forgets the login and the key
 ```
 
 ## Your library

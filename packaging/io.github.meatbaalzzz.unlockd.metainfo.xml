@@ -30,5 +30,14 @@
     <binary>unlockd-app</binary>
     <binary>unlockctl</binary>
   </provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-30" type="stable">
+      <url>https://github.com/meatbaalzzz/unlockd/releases/tag/v0.1.0</url>
+      <description>
+        <p>First alpha. Library, profile, achievements by rarity and six notification styles. No released port works with it yet.</p>
+        <p xml:lang="es">Primera alfa. Biblioteca, perfil, logros por rareza y seis estilos de aviso. Ningún port publicado funciona con ella todavía.</p>
+      </description>
+    </release>
+  </releases>
   <content_rating type="oars-1.1"/>
 </component>

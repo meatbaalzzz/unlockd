@@ -28,6 +28,17 @@ Choose the style you like best. You can change the corner, the size and the rest
 
 You do not need to keep the app open. The service goes on in the background after you close the window.
 
+## See your profile
+
+![The profile, with the rarest achievements on a ledge and the games closest to completion](../../assets/docs/en/profile.webp)
+
+**Profile** shows your rarest achievements, the games you are about to complete and everything you have unlocked. For all of it, Unlockd needs your web API key, which is not your password:
+
+1. On retroachievements.org, open your settings and copy the key from the section called **Keys**.
+2. In Unlockd, open **Profile**, paste it and press **Check and save**.
+
+The key is optional. Achievements unlock without it.
+
 ## Start it with your computer
 
 Turn on **Settings**, **General**, **Start when I log in**. Then you can forget about Unlockd: it is there when a game opens.

@@ -6,7 +6,7 @@ Unlockd conecta una cuenta de RetroAchievements con los recomps y decomps a los 
 
 ## Antes de empezar
 
-- **Unlockd es una versión alfa y todavía no se ha publicado ninguna versión.** Estas guías describen la que hay en GitHub.
+- **Unlockd es una versión alfa.** Tendrá asperezas. Hasta ahora solo se ha probado contra un servidor simulado.
 - **Un juego solo funciona si su port comparte su memoria con Unlockd.** Casi ninguno lo hace aún. La app te dice cuáles de tus juegos están listos.
 - **Todo es modo casual.** No hay modo hardcore ni un interruptor escondido.
 - **Los juegos los pones tú.** Unlockd no incluye, enlaza ni busca juegos o ROM.
