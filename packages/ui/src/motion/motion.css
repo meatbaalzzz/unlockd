@@ -1,0 +1,58 @@
+@layer unlockd.tokens, unlockd.base, unlockd.components;
+
+@layer unlockd.components {
+  [data-travelling] {
+    opacity: 0 !important;
+  }
+
+  [data-traveller] {
+    position: fixed !important;
+    inset: 0 auto auto 0 !important;
+    z-index: 1000;
+    margin: 0 !important;
+    transform-origin: 0 0;
+    will-change: transform;
+    pointer-events: none;
+  }
+
+  /* Press, for anything clickable that is not one of our controls: cards, rows, badges. */
+  .u-press {
+    transition: scale 180ms var(--ease-out);
+  }
+
+  .u-press:active {
+    scale: var(--press-scale);
+    transition-duration: var(--time-press);
+  }
+
+  .u-swap {
+    position: relative;
+    min-inline-size: 0;
+  }
+
+  .u-swap__leaving {
+    position: absolute;
+    inset: 0 0 auto;
+    pointer-events: none;
+  }
+
+  .u-countup {
+    position: relative;
+    display: inline-block;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The real text is always the final value, for its width and for screen readers. */
+  .u-countup[data-shown] > span {
+    opacity: 0;
+  }
+
+  .u-countup[data-shown]::after {
+    content: attr(data-shown);
+    content: attr(data-shown) / "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    white-space: nowrap;
+  }
+}
