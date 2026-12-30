@@ -1,0 +1,97 @@
+---
+import { Wordmark } from "@unlockd/ui";
+import { render } from "astro:content";
+import { REPO, type Lang } from "../config";
+import { GROUPS, guides, slugOf, type Guide } from "../docs";
+import { COPY, docs, home } from "../i18n";
+import Base from "../layouts/Base.astro";
+import "../styles/docs.css";
+import Footer from "./Footer.astro";
+
+interface Props {
+  lang: Lang;
+  guide: Guide;
+}
+const { lang, guide } = Astro.props;
+const copy = COPY[lang];
+const other: Lang = lang === "en" ? "es" : "en";
+const slug = slugOf(guide);
+const all = await guides(lang);
+const at = all.findIndex((g) => slugOf(g) === slug);
+const [previous, next] = [all[at - 1], all[at + 1]];
+const bySlug = new Map(all.map((g) => [slugOf(g), g]));
+const isIndex = slug === "index";
+
+const { Content, headings } = await render(guide);
+const contents = headings.filter((h) => h.depth === 2);
+const title = `${guide.data.title} · Unlockd`;
+const path = (to: Lang) => docs(to, slug);
+---
+<Base lang={lang} title={title} description={guide.data.description} path={path} type="article">
+  <a class="skip" href="#main">{copy.skip}</a>
+  <header class="top top--docs wrap">
+    <a class="top__home" href={home(lang)} aria-label={copy.docs.home}><Wordmark size={30} /></a>
+    <a href={docs(lang)} aria-current={isIndex ? "page" : undefined}>{copy.nav.docs}</a>
+    <a href={REPO} data-extra>GitHub</a>
+    <a class="top__lang" href={path(other)} hreflang={other} lang={other} aria-label={copy.nav.languageLabel}>{copy.nav.language}</a>
+  </header>
+
+  <div class="docs wrap">
+    <nav class="docs__nav" aria-label={copy.docs.label}>
+      <details data-menu>
+        <summary>{copy.docs.menu}</summary>
+        {GROUPS.map((group) => (
+          <div class="docs__group">
+            <p id={`group-${group.id}`}>{copy.docs.groups[group.id]}</p>
+            <ul class="docs__list" aria-labelledby={`group-${group.id}`}>
+              {group.slugs.map((s) => (
+                <li><a href={docs(lang, s)} aria-current={s === slug ? "page" : undefined}>{bySlug.get(s)?.data.title}</a></li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </details>
+    </nav>
+
+    <main id="main" class="docs__main" tabindex="-1">
+      <h1>{guide.data.title}</h1>
+      <p class="docs__lead">{guide.data.description}</p>
+      <article class="prose" data-prose data-copy={copy.docs.copy} data-copied={copy.docs.copied}>
+        <Content />
+      </article>
+
+      {isIndex && GROUPS.map((group) => (
+        <section class="shelf" aria-labelledby={`shelf-${group.id}`}>
+          <h2 id={`shelf-${group.id}`}>{copy.docs.groups[group.id]}</h2>
+          <ul class="shelf__list">
+            {group.slugs.map((s) => (
+              <li><a href={docs(lang, s)}><strong>{bySlug.get(s)?.data.title}</strong><span>{bySlug.get(s)?.data.description}</span></a></li>
+            ))}
+          </ul>
+        </section>
+      ))}
+
+      {!isIndex && (
+        <nav class="around" aria-label={copy.docs.around}>
+          {previous && <a rel="prev" href={docs(lang, slugOf(previous))}><span>{copy.docs.previous}</span><strong>{previous.data.title}</strong></a>}
+          {next && <a class="around__next" rel="next" href={docs(lang, slugOf(next))}><span>{copy.docs.next}</span><strong>{next.data.title}</strong></a>}
+        </nav>
+      )}
+      <p class="docs__edit"><a href={`${REPO}/edit/main/apps/landing/src/docs/${lang}/${slug}.md`}>{copy.docs.edit}</a></p>
+    </main>
+
+    {!isIndex && contents.length > 1 && (
+      <nav class="docs__contents" aria-labelledby="contents">
+        <p id="contents">{copy.docs.contents}</p>
+        <ul class="docs__list">
+          {contents.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}
+        </ul>
+      </nav>
+    )}
+  </div>
+  <Footer lang={lang} translation={path(other)} />
+</Base>
+
+<script>
+  import "../scripts/docs";
+</script>

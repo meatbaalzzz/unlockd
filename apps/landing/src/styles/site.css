@@ -60,6 +60,20 @@ section { scroll-margin-top: 16px; }
 .skip:focus { translate: 0 0; }
 main:focus { outline: none; }
 
+/* Code, coloured at build time by Shiki. */
+.astro-code {
+  --astro-code-foreground: var(--text);
+  --astro-code-background: transparent;
+  --astro-code-token-comment: var(--muted);
+  --astro-code-token-keyword: var(--muted);
+  --astro-code-token-constant: var(--gold-text);
+  --astro-code-token-string: var(--gold-text);
+  --astro-code-token-string-expression: var(--gold-text);
+  --astro-code-token-function: var(--text);
+  --astro-code-token-parameter: var(--text);
+  --astro-code-token-punctuation: var(--muted);
+}
+
 /* Header ------------------------------------------------------------------- */
 .top {
   position: absolute;
@@ -83,8 +97,10 @@ main:focus { outline: none; }
   text-decoration: none;
 }
 .top a:not(.top__home):hover { color: var(--text); text-decoration: underline; }
-.top__lang { margin-inline-end: -10px; }
-@media (max-width: 899px) { .top__nav { display: none; } }
+.top .top__lang { margin-inline-end: -10px; }
+.top__nav + a { margin-inline-start: -20px; }
+@media (max-width: 899px) { .top__nav { display: none; } .top__nav + a { margin-inline-start: 0; } }
+@media (max-width: 479px) { .top { gap: 0; } .top__home > :first-child { zoom: 0.84; } }
 
 /* Hero --------------------------------------------------------------------- */
 /* Small screens see the level before the pitch; wide ones have room for both. */
@@ -427,16 +443,6 @@ html:not(.js) .lab__theme input:checked + .lab__face { background: none; border-
   font-size: 14px;
   line-height: 1.65;
   tab-size: 4;
-  --astro-code-foreground: var(--text);
-  --astro-code-background: transparent;
-  --astro-code-token-comment: var(--muted);
-  --astro-code-token-keyword: var(--muted);
-  --astro-code-token-constant: var(--gold-text);
-  --astro-code-token-string: var(--gold-text);
-  --astro-code-token-string-expression: var(--gold-text);
-  --astro-code-token-function: var(--text);
-  --astro-code-token-parameter: var(--text);
-  --astro-code-token-punctuation: var(--muted);
 }
 .ports__code code { display: grid; font-size: inherit; }
 .ports__code .line { min-block-size: 1lh; }

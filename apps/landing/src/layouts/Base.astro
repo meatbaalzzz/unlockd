@@ -10,11 +10,14 @@ interface Props {
   title: string;
   description: string;
   indexed?: boolean;
+  /** Where this page is in a language. The home page unless told otherwise. */
+  path?: (lang: Lang) => string;
+  type?: "website" | "article";
 }
-const { lang, title, description, indexed = true } = Astro.props;
+const { lang, title, description, indexed = true, path = home, type = "website" } = Astro.props;
 const copy = COPY[lang];
 const absolute = (path: string) => new URL(path, Astro.site).href;
-const url = absolute(home(lang));
+const url = absolute(path(lang));
 const image = absolute(asset(`og-${lang}.png`));
 
 const app = {
@@ -43,7 +46,7 @@ const app = {
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="preload" href={archivo} as="font" type="font/woff2" crossorigin />
-    {indexed && <link rel="preload" href={asset("level-locked.png")} as="image" fetchpriority="high" />}
+    {indexed && type === "website" && <link rel="preload" href={asset("level-locked.png")} as="image" fetchpriority="high" />}
     <link rel="icon" href={asset("favicon.svg")} type="image/svg+xml" />
     <link rel="icon" href={asset("favicon-32.png")} type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href={asset("apple-touch-icon.png")} />
@@ -52,11 +55,11 @@ const app = {
     {indexed ? (
       <>
         <link rel="canonical" href={url} />
-        <link rel="alternate" hreflang="en" href={absolute(home("en"))} />
-        <link rel="alternate" hreflang="es" href={absolute(home("es"))} />
-        <link rel="alternate" hreflang="x-default" href={absolute(home("en"))} />
+        <link rel="alternate" hreflang="en" href={absolute(path("en"))} />
+        <link rel="alternate" hreflang="es" href={absolute(path("es"))} />
+        <link rel="alternate" hreflang="x-default" href={absolute(path("en"))} />
         <link rel="sitemap" href={asset("sitemap-index.xml")} />
-        <meta property="og:type" content="website" />
+        <meta property="og:type" content={type} />
         <meta property="og:site_name" content="Unlockd" />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
@@ -68,7 +71,7 @@ const app = {
         <meta property="og:image:height" content="630" />
         <meta property="og:image:alt" content={copy.meta.ogAlt} />
         <meta name="twitter:card" content="summary_large_image" />
-        <script is:inline type="application/ld+json" set:html={JSON.stringify(app)} />
+        {type === "website" && <script is:inline type="application/ld+json" set:html={JSON.stringify(app)} />}
       </>
     ) : (
       <meta name="robots" content="noindex" />

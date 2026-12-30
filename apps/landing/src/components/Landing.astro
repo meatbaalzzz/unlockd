@@ -2,9 +2,10 @@
 import { Badge, getBadge, UnlockToast, Wordmark, toDataUri } from "@unlockd/ui";
 import { Code } from "astro:components";
 import { CONTRACT, DOWNLOAD_URL, ISSUES, REPO, SDK, type Lang } from "../config";
-import { asset, COPY, home } from "../i18n";
+import { asset, COPY, docs, home } from "../i18n";
 import Base from "../layouts/Base.astro";
 import { AT, sample } from "../level/ram";
+import Footer from "./Footer.astro";
 import HeroLevel from "./HeroLevel.tsx";
 import ThemeLab from "./ThemeLab.tsx";
 
@@ -69,6 +70,7 @@ const mark = {
         {copy.nav.items.map(([href, label]) => <li><a href={href}>{label}</a></li>)}
       </ul>
     </nav>
+    <a href={docs(lang)}>{copy.nav.docs}</a>
     <a class="top__lang" href={home(other)} hreflang={other} lang={other} aria-label={copy.nav.languageLabel}>{copy.nav.language}</a>
   </header>
 
@@ -226,24 +228,7 @@ const mark = {
     </section>
   </main>
 
-  <footer class="foot">
-    <div class="wrap foot__inner">
-      <div class="foot__brand">
-        <Wordmark size={24} />
-        <p>{copy.footer.license}</p>
-      </div>
-      <nav aria-label={copy.footer.links}>
-        <ul class="foot__links">
-          <li><a href={REPO}>{copy.footer.source}</a></li>
-          <li><a href={CONTRACT}>{copy.footer.contract}</a></li>
-          <li><a href={ISSUES}>{copy.footer.issues}</a></li>
-          <li><a href={home(other)} hreflang={other} lang={other}>{copy.nav.language}</a></li>
-          {/* Ways to support the project go here, as one more <li>. */}
-        </ul>
-      </nav>
-      <p class="foot__legal">{copy.footer.disclaimer} {copy.footer.privacy}</p>
-    </div>
-  </footer>
+  <Footer lang={lang} translation={home(other)} />
 </Base>
 
 <script>

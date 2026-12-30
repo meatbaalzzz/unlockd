@@ -1,0 +1,7 @@
+---
+import Guide from "../../../components/Guide.astro";
+import { guides } from "../../../docs";
+
+const [guide] = await guides("es");
+---
+<Guide lang="es" guide={guide!} />

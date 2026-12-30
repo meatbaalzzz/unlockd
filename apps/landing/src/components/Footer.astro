@@ -1,0 +1,33 @@
+---
+import { Wordmark } from "@unlockd/ui";
+import { CONTRACT, ISSUES, REPO, type Lang } from "../config";
+import { COPY, docs } from "../i18n";
+
+interface Props {
+  lang: Lang;
+  /** This same page in the other language. */
+  translation: string;
+}
+const { lang, translation } = Astro.props;
+const copy = COPY[lang];
+const other: Lang = lang === "en" ? "es" : "en";
+---
+<footer class="foot">
+  <div class="wrap foot__inner">
+    <div class="foot__brand">
+      <Wordmark size={24} />
+      <p>{copy.footer.license}</p>
+    </div>
+    <nav aria-label={copy.footer.links}>
+      <ul class="foot__links">
+        <li><a href={docs(lang)}>{copy.docs.title}</a></li>
+        <li><a href={REPO}>{copy.footer.source}</a></li>
+        <li><a href={CONTRACT}>{copy.footer.contract}</a></li>
+        <li><a href={ISSUES}>{copy.footer.issues}</a></li>
+        <li><a href={translation} hreflang={other} lang={other}>{copy.nav.language}</a></li>
+        {/* Ways to support the project go here, as one more <li>. */}
+      </ul>
+    </nav>
+    <p class="foot__legal">{copy.footer.disclaimer} {copy.footer.privacy}</p>
+  </div>
+</footer>
