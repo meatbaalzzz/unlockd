@@ -46,6 +46,40 @@
   image-rendering: pixelated;
 }
 
+/* A photograph waits, unseen, until it is whole. */
+.cover > .cover__box[data-waiting],
+.hero__strip[data-waiting] {
+  opacity: 0;
+}
+
+/* A box that lies down or is square, as it is: nothing cut, nothing around it. */
+.cover[data-box] {
+  aspect-ratio: var(--shape);
+  border-radius: 3px;
+}
+
+/* From the right, so that the first two are in sight whatever the window. */
+.hero__strip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 4px;
+  background: #0f1014;
+}
+
+.hero__strip > img {
+  flex: none;
+  width: auto;
+  max-width: none;
+  height: 100%;
+}
+
+/* Those that come again only fill what is left. */
+.hero__strip > [data-again] {
+  opacity: 0.28;
+}
+
 /* The spine label of a game that has no box. */
 .cover__name {
   position: absolute;

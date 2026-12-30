@@ -52,6 +52,7 @@ function GameView({ game, onAccount }: { game: LibraryGame; onAccount: () => voi
     <article className="game">
       <GameHead
         name={game.name}
+        gameId={game.ra?.game_id ?? null}
         art={game.art}
         set={account ? loaded?.value ?? null : null}
         waiting={askable && loaded?.state !== "error"}

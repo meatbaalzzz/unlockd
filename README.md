@@ -34,8 +34,9 @@ something, a notification appears over the game.
 > [!IMPORTANT]
 > **Unlockd is an alpha, and no released port works with it yet.** Today you can connect your account,
 > look at your profile and get your library ready. Games will unlock achievements as their ports add
-> support. So far it has only been tested against a simulated server, and RetroAchievements does not
-> list it among the clients it recognises yet.
+> support. Signing in and your profile work with a real account, but unlocking has only been tested
+> against a simulated server so far, and RetroAchievements does not list it among the clients it
+> recognises yet.
 
 ## Install
 

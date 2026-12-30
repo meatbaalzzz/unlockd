@@ -1,10 +1,11 @@
 import { BADGES, toDataUri, type BadgeData } from "@unlockd/ui";
+import { paintScene } from "../art/scene";
 import type { Route, Section } from "../routes";
 import { ApiError, type Listener, type Transport } from "./client";
 import { PLAYERS, REMARKS } from "./mock-data";
 import type {
   Account, Achievement, AchievementDetail, AchievementSet, Award, Comment, Comments, Console, DaemonEvent, Game, Kind,
-  Master, Methods, NewGame, Profile, ProfileGame, ProfileUnlock, QuiverGame, RaGame, RecentUnlock, Session, Settings, SettingsPatch, Status, Support,
+  Master, Methods, NewGame, Pictures, Profile, ProfileGame, ProfileUnlock, QuiverGame, RaGame, RecentUnlock, Session, Settings, SettingsPatch, Status, Support,
   Unlocks, Week,
 } from "./types";
 
@@ -89,6 +90,20 @@ function badgeUris(badge: BadgeData): [string, string] {
   return made;
 }
 
+/** A piece of a painted scene. */
+function crop(name: string, shape: "cover" | "wide", width: number, height: number, spine = 0): string {
+  const { rows, palette, band } = paintScene(name, shape);
+  const cut = rows.slice(0, height).map((row) => "#".repeat(spine) + row.slice(0, width - spine));
+  const used = new Set(cut.join(""));
+  return toDataUri({ rows: cut, palette: Object.fromEntries(Object.entries({ ...palette, "#": band }).filter(([key]) => used.has(key))) });
+}
+
+/** Boxes come in every shape: lying down, square and standing. */
+function photos(name: string): Pictures {
+  const [shape, width, height] = ([["wide", 80, 56], ["wide", 56, 56], ["cover", 48, 66]] as const)[name.length % 3]!;
+  return { boxart_url: crop(name, shape, width, height, 5), title_url: crop(name, "wide", 64, 56), screenshot_url: crop(`${name} 1-1`, "wide", 64, 56) };
+}
+
 export type Scene =
   | "library" | "live" | "empty" | "slow" | "failing" | "offline" | "loggedout" | "onboarding" | "stopped" | "missing"
   | "broken" | "starting" | "warnings" | "noquiver" | "identifying" | "noset"
@@ -144,7 +159,7 @@ export class MockTransport implements Transport {
     };
     this.account = scene === "loggedout" || scene === "onboarding" ? null : this.#robin();
     this.games = scene === "empty" || scene === "onboarding" ? [] : SEEDS.map((seed, i) => this.#game(seed, i));
-    for (const { name, set, daysAgo } of ELSEWHERE) this.elsewhere.set(raId(name), this.#makeSet(name, set[0], this.#has(set[1]), daysAgo));
+    for (const { name, set, daysAgo } of ELSEWHERE) this.elsewhere.set(raId(name), { ...this.#makeSet(name, set[0], this.#has(set[1]), daysAgo), ...photos(name) });
     if (scene === "live") this.play("lantern-of-ossel");
     if (scene === "identifying" || scene === "noset") {
       this.play("tidebreaker-3");
@@ -558,7 +573,7 @@ export class MockTransport implements Transport {
     });
     const sum = (list: Achievement[]) => list.reduce((points, a) => points + a.points, 0);
     return {
-      ra, achievements, total_points: sum(achievements), earned_points: sum(achievements.filter((a) => a.unlocked)), unlocked,
+      ra, boxart_url: null, title_url: null, screenshot_url: null, achievements, total_points: sum(achievements), earned_points: sum(achievements.filter((a) => a.unlocked)), unlocked,
       players, median_beat: (6 + pick(seed, 20)) * HOUR, median_complete: (28 + pick(seed, 45)) * HOUR,
     };
   }

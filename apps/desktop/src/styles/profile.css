@@ -269,7 +269,8 @@
 
 .lead {
   display: grid;
-  grid-template-columns: clamp(128px, 13vw, 184px) minmax(0, 1fr);
+  --cover: clamp(128px, 13vw, 184px);
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 28px;
   align-items: start;
 }
@@ -280,6 +281,10 @@
   border-radius: var(--radius-cover);
   background: none;
   cursor: pointer;
+}
+
+.lead .cover {
+  width: calc(var(--cover) * var(--wide, 1));
 }
 
 .lead__cover:hover .cover,
@@ -411,7 +416,7 @@
 
 .goal {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-columns: 72px minmax(0, 1fr);
   gap: 16px;
   align-items: center;
   width: 100%;
@@ -422,6 +427,12 @@
   font-size: var(--text-14);
   text-align: start;
   cursor: pointer;
+}
+
+/* Standing, square or lying, each in the middle of the same place. */
+.goal > .cover {
+  justify-self: center;
+  width: calc(52px * min(var(--wide, 1), 72 / 52));
 }
 
 .goal .cover__name {

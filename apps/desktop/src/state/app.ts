@@ -1,7 +1,7 @@
 import { ApiError, type Client } from "../client/client";
 import type {
   Account, Achievement, AchievementDetail, AchievementSet, Autostart, Comments, Connection, DaemonEvent, Game, Master, NewGame, RecentUnlock,
-  Profile, ProfileGame, QuiverScan, ServerState, Session, Settings, SettingsPatch, Unlocks, Week,
+  Pictures, Profile, ProfileGame, QuiverScan, ServerState, Session, Settings, SettingsPatch, Unlocks, Week,
 } from "../client/types";
 import { createStore, type Store } from "./store";
 
@@ -67,6 +67,8 @@ export interface AppState extends WebState {
   sets: Readonly<Record<string, Loaded<AchievementSet>>>;
   /** By RetroAchievements game id. Kept between runs. */
   progress: Readonly<Record<number, Progress>>;
+  /** By RetroAchievements game id, of games whose set was read. Kept between runs. */
+  pictures: Readonly<Record<number, Pictures>>;
   autostart: Autostart | null;
   /** Goes up when what a page asked for may be gone or have failed for a reason that is over: ask again. */
   round: number;
@@ -78,6 +80,7 @@ export interface AppState extends WebState {
 export type Memory = Pick<Storage, "getItem" | "setItem">;
 
 const PROGRESS_KEY = "unlockd.progress";
+const PICTURES_KEY = "unlockd.pictures";
 const LOOK_KEY = "unlockd.look";
 const RAIL_KEY = "unlockd.rail";
 const DAY = 86_400_000;
@@ -141,7 +144,8 @@ export class App {
     this.#memory = memory;
     this.store = createStore<AppState>({
       connection: { state: "starting" }, ready: false, failed: null, version: "", account: null, server: "unknown",
-      warnings: [], community: false, sessions: [], games: null, settings: null, sets: {}, progress: this.#read(PROGRESS_KEY) as Record<number, Progress>, autostart: null,
+      warnings: [], community: false, sessions: [], games: null, settings: null, sets: {}, progress: this.#read(PROGRESS_KEY) as Record<number, Progress>,
+      pictures: this.#read(PICTURES_KEY) as Record<number, Pictures>, autostart: null,
       ...NOTHING_YET, round: 0, lastUnlock: null, look: { language: "system", appearance: "graphite", ...this.#read(LOOK_KEY) },
       folded: (this.#read(RAIL_KEY) as { folded?: unknown }).folded === true,
     });
@@ -258,10 +262,11 @@ export class App {
       ...news, account,
       ...(web ? { ...NOTHING_YET, round: s.round + 1 } : {}),
       // Someone else's progress, or none that we may read.
-      ...(other ? { sets: {}, progress: {} } : {}),
+      ...(other ? { sets: {}, progress: {}, pictures: {} } : {}),
     }));
     if (!other) return;
     this.#write(PROGRESS_KEY, this.store.get().progress);
+    this.#write(PICTURES_KEY, this.store.get().pictures);
     void this.#fetchProgress();
   }
 
@@ -384,7 +389,16 @@ export class App {
     this.store.set((s) => ({ sets: { ...s.sets, [gameId]: loaded } }));
     if (loaded.value) {
       this.#progress(loaded.value.ra.game_id, loaded.value.unlocked, loaded.value.achievements.length);
+      // Without a key it says nothing about them.
+      if (loaded.value.boxart_url || loaded.value.title_url || loaded.value.screenshot_url) this.#picture(loaded.value);
     }
+  }
+
+  #picture({ ra, boxart_url, title_url, screenshot_url }: AchievementSet): void {
+    const known = this.store.get().pictures[ra.game_id];
+    if (known && known.boxart_url === boxart_url && known.title_url === title_url && known.screenshot_url === screenshot_url) return;
+    this.store.set((s) => ({ pictures: { ...s.pictures, [ra.game_id]: { boxart_url, title_url, screenshot_url } } }));
+    this.#write(PICTURES_KEY, this.store.get().pictures);
   }
 
   #disown(owner: "sets" | "web"): void {
@@ -493,7 +507,10 @@ export class App {
 
   loadRaSet = (gameId: number, fresh = false): Promise<void> =>
     this.#loadWeb(
-      `set.${gameId}`, () => this.store.get().raSets[gameId], (loaded) => this.#web("raSets", gameId, loaded),
+      `set.${gameId}`, () => this.store.get().raSets[gameId], (loaded) => {
+        this.#web("raSets", gameId, loaded);
+        if (loaded.value) this.#picture(loaded.value);
+      },
       (f) => this.#askSet(() => this.client.call("ra.set", { ...f, game_id: gameId }), ({ ra }) => ra === gameId), fresh,
     );
 

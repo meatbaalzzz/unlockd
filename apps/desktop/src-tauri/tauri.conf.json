@@ -18,7 +18,7 @@
         "script-src": "'self'",
         "style-src": "'self'",
         "font-src": "'self' data:",
-        "img-src": "'self' data: https://media.retroachievements.org https://cdn2.steamgriddb.com",
+        "img-src": "'self' data: https://media.retroachievements.org https://*.quiverlauncher.com https://*.steamgriddb.com",
         "connect-src": "ipc: http://ipc.localhost",
         "base-uri": "'none'",
         "form-action": "'none'",

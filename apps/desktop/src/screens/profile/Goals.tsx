@@ -6,6 +6,7 @@ import { BadgeButton, useOpenBadge } from "../../components/BadgeButton";
 import { useI18n } from "../../i18n";
 import { missing, type Goal } from "../../state/profile";
 import { useApp, useAppState } from "../../state/context";
+import { usePictures } from "../../state/pictures";
 import type { OpenPlayed } from "../Profile";
 
 /** The next step: the set you are closest to finishing with what is left of it, and a few more. */
@@ -19,27 +20,30 @@ export function Goals({ goals, onOpen }: { goals: readonly Goal[]; onOpen: OpenP
       <Lead key={first.ra.game_id} goal={first} onOpen={onOpen} />
       {rest.length > 0 ? (
         <ul className="goals__rest">
-          {rest.map((goal) => {
-            const spot = `goal:${goal.ra.game_id}`;
-            return (
-              <li key={goal.ra.game_id}>
-                <button
-                  type="button" className="goal u-press" data-opens={spot}
-                  onClick={(event) => onOpen(goal.ra, event.currentTarget.querySelector(".cover"))}
-                >
-                  <Cover name={goal.own?.name ?? goal.ra.title} src={goal.own?.art.capsule ?? null} spot={spot} />
-                  <span className="goal__text">
-                    <span className="goal__name">{goal.own?.name ?? goal.ra.title}</span>
-                    <span className="goal__left">{t("profile.left", { n: goal.total - goal.unlocked })}</span>
-                    <Progress label={t("game.achievements")} value={goal.unlocked} max={goal.total} valueText={t("need.progress", { unlocked: goal.unlocked, total: goal.total })} />
-                  </span>
-                </button>
-              </li>
-            );
-          })}
+          {rest.map((goal) => <li key={goal.ra.game_id}><Other goal={goal} onOpen={onOpen} /></li>)}
         </ul>
       ) : null}
     </section>
+  );
+}
+
+function Other({ goal: { ra, own, total, unlocked }, onOpen }: { goal: Goal; onOpen: OpenPlayed }) {
+  const { t } = useI18n();
+  const pictures = usePictures(ra.game_id, own?.art);
+  const spot = `goal:${ra.game_id}`;
+  const name = own?.name ?? ra.title;
+  return (
+    <button
+      type="button" className="goal u-press" data-opens={spot}
+      onClick={(event) => onOpen(ra, event.currentTarget.querySelector(".cover"))}
+    >
+      <Cover name={name} src={own?.art.capsule ?? null} boxart={pictures.boxart_url} spot={spot} />
+      <span className="goal__text">
+        <span className="goal__name">{name}</span>
+        <span className="goal__left">{t("profile.left", { n: total - unlocked })}</span>
+        <Progress label={t("game.achievements")} value={unlocked} max={total} valueText={t("need.progress", { unlocked, total })} />
+      </span>
+    </button>
   );
 }
 
@@ -66,6 +70,7 @@ function Lead({ goal, onOpen }: { goal: Goal; onOpen: OpenPlayed }) {
   const loaded = useAppState((s) => (own ? s.sets[own.id] : undefined) ?? s.raSets[ra.game_id]);
   const known = loaded?.value ?? null;
   const ownId = own?.id;
+  const pictures = usePictures(ra.game_id, own?.art);
   useEffect(() => {
     if (known) return;
     void (ownId ? loadSet(ownId) : loadRaSet(ra.game_id));
@@ -82,7 +87,7 @@ function Lead({ goal, onOpen }: { goal: Goal; onOpen: OpenPlayed }) {
   return (
     <div className="lead">
       <button type="button" className="lead__cover u-press" data-opens={spot} aria-label={name} onClick={enter}>
-        <Cover name={name} src={own?.art.capsule ?? null} spot={spot} />
+        <Cover name={name} src={own?.art.capsule ?? null} boxart={pictures.boxart_url} spot={spot} />
       </button>
       <div className="lead__text">
         <h3>{name}</h3>

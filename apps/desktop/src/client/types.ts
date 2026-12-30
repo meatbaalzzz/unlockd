@@ -75,7 +75,17 @@ export interface Achievement {
   type: "progression" | "win" | "missable" | null;
 }
 
-export interface AchievementSet {
+/** What RetroAchievements shows of a game. */
+export interface Pictures {
+  /** The front of its box, in whatever shape it was sold. */
+  boxart_url: string | null;
+  /** Its title screen, and a moment of the game. */
+  title_url: string | null;
+  screenshot_url: string | null;
+}
+
+/** Without a web API key there are no pictures. */
+export interface AchievementSet extends Pictures {
   ra: RaGame;
   achievements: Achievement[];
   total_points: number;

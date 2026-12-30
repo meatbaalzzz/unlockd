@@ -161,6 +161,9 @@ impl App {
         let Ok(more) = ask.set(set.ra.game_id) else {
             return;
         };
+        set.boxart_url = more.boxart_url;
+        set.title_url = more.title_url;
+        set.screenshot_url = more.screenshot_url;
         set.players = more.players;
         set.median_beat = more.median_beat;
         set.median_complete = more.median_complete;

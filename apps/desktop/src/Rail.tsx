@@ -69,7 +69,7 @@ export function Rail({ home, exact, folded, onFold, onGo, onProfile, onAccount }
               ))}
             </ul>
           </nav>
-          <div className="rail__foot">
+          <div className="rail__fold">
             <button
               type="button"
               className="rail__item"
@@ -81,6 +81,8 @@ export function Rail({ home, exact, folded, onFold, onGo, onProfile, onAccount }
               <FoldIcon />
               <span className="rail__label">{t(folded ? "nav.unfold" : "nav.fold")}</span>
             </button>
+          </div>
+          <div className="rail__foot">
             {ready ? (
               <button
                 type="button"

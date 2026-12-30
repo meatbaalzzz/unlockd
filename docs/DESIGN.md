@@ -59,6 +59,7 @@ gestures, shared through `packages/ui`, and nothing outside them:
   time it is shown in a run, never when you come back to it.
 - Any gesture can be interrupted by the next click. Nothing waits for an animation to end.
 - Animate `transform` and `opacity` only. WebKitGTK repaints everything else.
+- The focus ring is for the keyboard. After a click it stays away until Tab or the arrows move.
 - `prefers-reduced-motion`: replace movement with 120 ms fades, sparkles with their still frame.
 
 ## Rarity
@@ -109,6 +110,10 @@ opacity over any game: opacity applies to the background only, never to the text
   bottom. It folds to icons (button and Ctrl+B) and remembers it.
 - **Onboarding** (3 steps, skippable): connect account, find games (Quiver or by hand), pick
   a notification.
+- **Pictures of a game**: its own cover and hero; else the box and the screens from
+  RetroAchievements, with a web API key; else painted. A box keeps its own shape: never cut, and
+  never padded with a blur. The screens go whole and side by side, because one of them stretched
+  across the window shows its pixels.
 - **Library**: cover grid. Under each cover, name and either progress (`12/96`) or the one
   thing it needs. A live session takes the top of the page.
 - **Game page**: a full page with a way back, not a dialog. Hero art, progress, what is within

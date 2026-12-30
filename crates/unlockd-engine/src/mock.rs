@@ -390,15 +390,21 @@ fn serve(stream: TcpStream, address: SocketAddr, state: &Mutex<State>) -> io::Re
     )
 }
 
-/// Badges, icons and avatars: a colour for each address, and grey for locked badges.
+/// Badges, icons, boxes and avatars: a colour for each address, and grey for locked badges.
 fn picture(path: &str) -> String {
     let hue = path.bytes().fold(7u32, |h, b| {
         h.wrapping_mul(31).wrapping_add(u32::from(b)) % 360
     });
     let vivid = if path.ends_with("_lock.png") { 0 } else { 55 };
+    // Boxes lie down, like those of the Super Nintendo, and screens are a little wider than high.
+    let (width, height) = match path.rsplit('/').next() {
+        Some(name) if name.starts_with("box") => (88, 64),
+        Some(name) if name.starts_with("play") => (73, 64),
+        _ => (64, 64),
+    };
     format!(
-        "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'>\
-         <rect width='64' height='64' fill='hsl({hue},{vivid}%,42%)'/>\
+        "<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}'>\
+         <rect width='{width}' height='{height}' fill='hsl({hue},{vivid}%,42%)'/>\
          <path d='M24 16h16v8h8v16h-8v8H24v-8h-8V24h8z' fill='hsl({hue},{vivid}%,72%)'/></svg>"
     )
 }
