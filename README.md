@@ -121,8 +121,6 @@ Colour means it is built and passes its tests. Grey is still locked.
 | <img src=".github/readme/secret-exit-locked.svg" width="48" alt=""> | **A real game** | Next | There is an [adapter for snesrecomp](integrations/snesrecomp/README.md), not tested inside a real port yet |
 | <img src=".github/readme/boss-door-locked.svg" width="48" alt=""> | **Hardcore and leaderboards** | Not planned | Casual mode only. There is no hidden switch |
 
-[The plan](docs/PLAN.md) has the details, in Spanish.
-
 ## Playing fair
 
 Achievement sets are the work of the RetroAchievements community. Unlockd is built around these

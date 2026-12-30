@@ -4,8 +4,8 @@ Anybody can propose a change. Only the maintainer, @meatbaalzzz, approves and me
 nobody pushes to `main` directly. This keeps one person responsible for what players install.
 
 For anything larger than a small fix, open an issue first and wait for an answer. It saves you
-work if the idea does not fit [the plan](docs/PLAN.md) (in Spanish). Security problems go
-through [SECURITY.md](SECURITY.md), not through issues.
+work if the idea does not fit the project. Security problems go through
+[SECURITY.md](SECURITY.md), not through issues.
 
 ## Set up
 
