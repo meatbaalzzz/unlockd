@@ -1,6 +1,6 @@
 import { ApiError, type Client } from "../client/client";
 import type {
-  Account, Achievement, AchievementDetail, AchievementSet, Autostart, Comments, Connection, DaemonEvent, Game, NewGame,
+  Account, Achievement, AchievementDetail, AchievementSet, Autostart, Comments, Connection, DaemonEvent, Game, NewGame, RecentUnlock,
   Profile, ProfileGame, QuiverScan, ServerState, Session, Settings, SettingsPatch, Unlocks, Week,
 } from "../client/types";
 import { createStore, type Store } from "./store";
@@ -32,11 +32,13 @@ export interface WebState {
   details: ById<AchievementDetail>;
   /** By achievement id. `moreComments` adds older ones at the end. */
   comments: ById<Comments>;
+  /** By achievement id: who got it last. Like the comments, only while `community` is on. */
+  recent: ById<RecentUnlock[]>;
   /** By RetroAchievements game id: games that may not be on the shelf. */
   raSets: ById<AchievementSet>;
 }
 
-const NOTHING_YET: WebState = { profile: null, profileGames: null, unlocks: null, week: null, details: {}, comments: {}, raSets: {} };
+const NOTHING_YET: WebState = { profile: null, profileGames: null, unlocks: null, week: null, details: {}, comments: {}, recent: {}, raSets: {} };
 
 export interface AppState extends WebState {
   connection: Connection;
@@ -48,6 +50,8 @@ export interface AppState extends WebState {
   account: Account | null;
   server: ServerState;
   warnings: string[];
+  /** Other people's comments and unlocks may be shown. */
+  community: boolean;
   sessions: Session[];
   games: Game[] | null;
   /** What the daemon has, with the changes that are on their way to it. */
@@ -121,7 +125,8 @@ export class App {
   /** Whose answers these are. An older number belongs to another account or key, and is dropped. */
   #owner = { sets: 0, web: 0 };
   #settling: ReturnType<typeof setTimeout> | undefined;
-  #unsettled = new Set<number>();
+  /** Achievement id to game id. */
+  #unsettled = new Map<number, number | null>();
   #loads = 0;
 
   constructor(client: Client, memory: Memory | null = null) {
@@ -129,7 +134,7 @@ export class App {
     this.#memory = memory;
     this.store = createStore<AppState>({
       connection: { state: "starting" }, ready: false, failed: null, version: "", account: null, server: "unknown",
-      warnings: [], sessions: [], games: null, settings: null, sets: {}, progress: this.#read(PROGRESS_KEY) as Record<number, Progress>, autostart: null,
+      warnings: [], community: false, sessions: [], games: null, settings: null, sets: {}, progress: this.#read(PROGRESS_KEY) as Record<number, Progress>, autostart: null,
       ...NOTHING_YET, lastUnlock: null, look: { language: "system", appearance: "graphite", ...this.#read(LOOK_KEY) },
       folded: (this.#read(RAIL_KEY) as { folded?: unknown }).folded === true,
     });
@@ -173,7 +178,7 @@ export class App {
       this.#confirm(settings);
       this.store.set({
         ready: true, version: status.version, account: status.account, server: status.server,
-        warnings: status.warnings ?? [], sessions: newestFirst(status.sessions), games,
+        warnings: status.warnings ?? [], community: status.community ?? false, sessions: newestFirst(status.sessions), games,
       });
       void this.#fetchProgress();
       for (const session of status.sessions) this.#sessionSet(session);
@@ -205,7 +210,7 @@ export class App {
         const away = raId ? this.store.get().raSets[raId] : undefined;
         if (raId && away?.value) this.#web("raSets", raId, { ...away, value: unlockIn(away.value, data.achievement) });
         this.store.set({ lastUnlock: { achievement: data.achievement, gameId } });
-        this.#afterUnlock(data.achievement.id);
+        this.#afterUnlock(data.achievement.id, data.game?.ra?.game_id ?? null);
         break;
       }
       case "settings.changed":
@@ -409,7 +414,7 @@ export class App {
   // `load…` asks when there is nothing recent, `fresh` in any case. None of them rejects: the
   // failure is in the state, next to the last good value.
 
-  #web<T>(field: "details" | "comments" | "raSets", id: number, loaded: Loaded<T>): void {
+  #web<T>(field: "details" | "comments" | "recent" | "raSets", id: number, loaded: Loaded<T>): void {
     this.store.set((s) => ({ [field]: { ...s[field], [id]: loaded } }) as Partial<AppState>);
   }
 
@@ -450,10 +455,16 @@ export class App {
       (f) => this.client.call("ra.set", { ...f, game_id: gameId }), fresh,
     );
 
-  loadDetail = (id: number, fresh = false): Promise<void> =>
+  loadDetail = (gameId: number, id: number, fresh = false): Promise<void> =>
     this.#loadWeb(
       `detail.${id}`, () => this.store.get().details[id], (loaded) => this.#web("details", id, loaded),
-      (f) => this.client.call("achievement.detail", { ...f, id }), fresh,
+      (f) => this.client.call("achievement.detail", { ...f, id, game_id: gameId }), fresh,
+    );
+
+  loadRecent = (id: number, fresh = false): Promise<void> =>
+    this.#loadWeb(
+      `recent.${id}`, () => this.store.get().recent[id], (loaded) => this.#web("recent", id, loaded),
+      (f) => this.client.call("achievement.recent", { ...f, id }), fresh,
     );
 
   loadComments = (id: number, fresh = false): Promise<void> =>
@@ -483,9 +494,9 @@ export class App {
   };
 
   /** Reads again what somebody has looked at, once RetroAchievements has had time to count it. */
-  #afterUnlock(id: number): void {
+  #afterUnlock(id: number, gameId: number | null): void {
     clearTimeout(this.#settling);
-    this.#unsettled.add(id);
+    this.#unsettled.set(id, gameId);
     this.#settling = setTimeout(() => {
       const s = this.store.get();
       const ids = [...this.#unsettled];
@@ -494,7 +505,10 @@ export class App {
       if (s.profile) void this.loadProfile(true);
       if (s.profileGames) void this.loadProfileGames(true);
       if (s.unlocks) void this.loadUnlocks(true);
-      for (const one of ids) if (s.details[one]) void this.loadDetail(one, true);
+      for (const [one, game] of ids) {
+        if (game !== null && s.details[one]) void this.loadDetail(game, one, true);
+        if (s.recent[one]) void this.loadRecent(one, true);
+      }
     }, SETTLE);
   }
 

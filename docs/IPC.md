@@ -46,7 +46,8 @@ type ToastTheme = "unlockd" | "trophy" | "super16" | "dmg" | "cart64" | "arcade"
 type Settings = { language: "system" | "en" | "es"; appearance: "system" | "graphite" | "bone";
   overlay: { enabled: boolean; position: Corner; theme: ToastTheme; opacity: number /* 0.3..1 */; scale: number /* 0.75..1.5 */; duration_ms: number /* 2000..10000 */; sound: boolean };
   quiver: { path: string | null; auto_sync: boolean }; onboarded: boolean };
-type Status = { version: string; account: Account | null; sessions: Session[]; server: "online" | "offline" | "unknown"; warnings: string[] };
+type Status = { version: string; account: Account | null; sessions: Session[]; server: "online" | "offline" | "unknown"; warnings: string[];
+  community: boolean /* other people's activity may be shown */ };
 type QuiverGame = { id: string; name: string; project: string | null; kind: Game["kind"]; console: Game["console"]; installed: boolean; rom_path: string | null; art: Game["art"]; already_added: boolean };
 type Toast = { kind: "achievement" | "mastery" | "connected"; title: string; description: string; points: number | null; badge_url: string | null; game: string | null };
 ```
@@ -62,8 +63,9 @@ type ProfileGame = { ra: RaGame; console: { id: number; name: string }; total: n
   last_unlock_at: number | null; award: Award | null; award_at: number | null };
 type ProfileUnlock = { achievement: Achievement /* always unlocked */; ra: RaGame; console_name: string; at: number; hardcore: boolean };
 type Unlocks = { unlocks: ProfileUnlock[] /* newest first */; next: number | null /* pass as `before` */ };
-type AchievementDetail = { id: number; ra: RaGame; author: string | null; created_at: number | null; modified_at: number | null;
-  unlocks: number; unlocks_hardcore: number; players: number; recent: { user: string; avatar_url: string; at: number; hardcore: boolean }[] /* at most 12, newest first */ };
+type AchievementDetail = { id: number; author: string | null; created_at: number | null; modified_at: number | null;
+  unlocks: number; unlocks_hardcore: number; players: number };
+type RecentUnlock = { user: string; avatar_url: string; at: number; hardcore: boolean };
 type Comment = { user: string; avatar_url: string; at: number; text: string };
 type Comments = { comments: Comment[] /* newest first, 20 at most */; total: number; next: number | null /* pass as `offset` */ };
 type Week = { achievement: Achievement; ra: RaGame; console_name: string; starts_at: number | null };
@@ -82,8 +84,9 @@ type Week = { achievement: Achievement; ra: RaGame; console_name: string; starts
 | `profile.games` | | `ProfileGame[]`, the latest unlock first |
 | `profile.unlocks` | `{before?}` | `Unlocks` |
 | `ra.set` | `{game_id}` | `AchievementSet` of any game, in the library or not |
-| `achievement.detail` | `{id}` | `AchievementDetail` |
-| `achievement.comments` | `{id, offset?}` | `Comments` |
+| `achievement.detail` | `{id, game_id}` | `AchievementDetail` |
+| `achievement.recent` | `{id}` | `RecentUnlock[]`, 12 at most, newest first. Community |
+| `achievement.comments` | `{id, offset?}` | `Comments`. Community |
 | `achievement.week` | | `Week` or `null` |
 | `library.list` | | `Game[]` |
 | `library.add` | `{name, executable?, rom?, kind?, console_id?}` | `Game` |
@@ -99,7 +102,14 @@ type Week = { achievement: Achievement; ra: RaGame; console_name: string; starts
 | `events.subscribe` | | `null` |
 
 `profile.*`, `ra.set`, `achievement.*` answer `no_web_key` without a key and `auth_failed` when
-RetroAchievements rejects it. `game.achievements` works without one; with one it also fills
+RetroAchievements rejects it.
+
+The two methods marked as community carry other people's names, avatars and words. One constant in
+the engine decides on them, off until RetroAchievements agrees. While it is off they answer
+`unsupported` without asking anybody, and `Status.community` is false. Against a server on this
+machine, which is a simulated one, they always work.
+
+`game.achievements` works without one; with one it also fills
 `unlocked_at`, `unlocks`, `players` and the medians, and answers without them if that fails.
 
 The daemon asks the web API one question at a time, keeps answers in memory only, for minutes,

@@ -41,7 +41,7 @@ Scale: 12, 14, 16, 20, 28, 40, 64, 96. Sentence case everywhere.
 
 ## Motion (GSAP)
 
-Everything moves like one object with a little weight: quick to answer, soft to stop. Four
+Pages move with the browser's own animations, components with GSAP, on one curve. Everything moves like one object with a little weight: quick to answer, soft to stop. Four
 gestures, shared through `packages/ui`, and nothing outside them:
 
 | Gesture | For | Feel |
@@ -115,7 +115,8 @@ opacity over any game: opacity applies to the background only, never to the text
   "Unlink game" with confirmation that files are not touched. The same page, without files and
   play, shows any game of your profile.
 - **Achievement dialog**: opens on a badge. Large badge, tier, how many have it, when you got it;
-  then recent unlocks and comments in tabs, loaded when seen. Arrows walk the set.
+  then, where the community switch is on, recent unlocks and comments in tabs, loaded when
+  seen. Complete without them. Arrows walk the set.
 - **Profile**: who you are on RetroAchievements, the games closest to completion, your rarest
   badges in a showcase, every game and every unlock by day. Needs a web API key, asked for once,
   with an explanation of where it is; without it the page still shows what the token allows.

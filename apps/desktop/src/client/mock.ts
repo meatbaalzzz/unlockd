@@ -4,7 +4,7 @@ import { ApiError, type Listener, type Transport } from "./client";
 import { PLAYERS, REMARKS } from "./mock-data";
 import type {
   Account, Achievement, AchievementDetail, AchievementSet, Award, Comment, Comments, Console, DaemonEvent, Game, Kind,
-  Methods, NewGame, Profile, ProfileGame, ProfileUnlock, QuiverGame, RaGame, Session, Settings, SettingsPatch, Status, Support,
+  Methods, NewGame, Profile, ProfileGame, ProfileUnlock, QuiverGame, RaGame, RecentUnlock, Session, Settings, SettingsPatch, Status, Support,
   Unlocks, Week,
 } from "./types";
 
@@ -93,7 +93,9 @@ export type Scene =
   | "library" | "live" | "empty" | "slow" | "failing" | "offline" | "loggedout" | "onboarding" | "stopped" | "missing"
   | "broken" | "starting" | "warnings" | "noquiver" | "identifying" | "noset"
   /** Without a web API key. */
-  | "nokey";
+  | "nokey"
+  /** Other people's activity switched off, as in what gets published. */
+  | "private";
 
 export interface MockOptions {
   scene?: Scene;
@@ -190,6 +192,11 @@ export class MockTransport implements Transport {
     return JSON.parse(JSON.stringify((await answer(params)) ?? null)) as unknown;
   }
 
+  #community(): void {
+    if (this.scene === "private") throw new ApiError("unsupported", "other people's activity is switched off");
+    this.#withKey();
+  }
+
   #methods: { [M in keyof Methods]: (params: Methods[M][0]) => Methods[M][1] | Promise<Methods[M][1]> } = {
     "daemon.status": (): Status => {
       if (this.scene === "failing") throw new ApiError("io", "permission denied (os error 13)");
@@ -201,6 +208,7 @@ export class MockTransport implements Transport {
         warnings: this.scene === "warnings"
           ? ["library.json was damaged; it was set aside as library.json.damaged and an empty one was started"]
           : [],
+        community: this.scene !== "private",
       };
     },
     "daemon.shutdown": () => null,
@@ -259,8 +267,20 @@ export class MockTransport implements Transport {
     },
     "achievement.detail": async ({ id }): Promise<AchievementDetail> => {
       await this.#wait(this.delay * 2);
-      const { username, avatar_url } = this.#withKey();
+      this.#withKey();
       const { set, achievement } = this.#achievement(id);
+      const unlocks = achievement.unlocks ?? 0;
+      return {
+        id, author: PLAYERS[1 + pick(set.ra.game_id, 19)]!,
+        created_at: Date.UTC(2021, pick(id, 12), 1 + pick(id, 27)), modified_at: Date.UTC(2023, pick(id + 3, 12), 1 + pick(id + 5, 27)),
+        unlocks, unlocks_hardcore: Math.round(unlocks * 0.38), players: set.players ?? 0,
+      };
+    },
+    "achievement.recent": async ({ id }): Promise<RecentUnlock[]> => {
+      await this.#wait(this.delay * 2);
+      this.#community();
+      const { username, avatar_url } = this.#withKey();
+      const { achievement } = this.#achievement(id);
       const unlocks = achievement.unlocks ?? 0;
       const others = Array.from({ length: Math.min(12, unlocks) }, (_, i) => {
         const user = PLAYERS[1 + ((pick(id, 19) + i) % (PLAYERS.length - 1))]!;
@@ -268,16 +288,11 @@ export class MockTransport implements Transport {
         return { user, avatar_url: this.#avatar(user), at: Date.now() - (i + 1) * gap * (100 / (achievement.rarity ?? 50)) * HOUR_MS, hardcore: pick(id + i * 7, 5) > 2 };
       });
       const mine = achievement.unlocked_at === null ? [] : [{ user: username, avatar_url: avatar_url ?? "", at: achievement.unlocked_at, hardcore: false }];
-      return {
-        id, ra: set.ra, author: PLAYERS[1 + pick(set.ra.game_id, 19)]!,
-        created_at: Date.UTC(2021, pick(id, 12), 1 + pick(id, 27)), modified_at: Date.UTC(2023, pick(id + 3, 12), 1 + pick(id + 5, 27)),
-        unlocks, unlocks_hardcore: Math.round(unlocks * 0.38), players: set.players ?? 0,
-        recent: [...others, ...mine].sort((a, b) => b.at - a.at).slice(0, 12),
-      };
+      return [...others, ...mine].sort((a, b) => b.at - a.at).slice(0, 12);
     },
     "achievement.comments": async ({ id, offset = 0 }): Promise<Comments> => {
       await this.#wait(this.delay * 2);
-      this.#withKey();
+      this.#community();
       const { achievement } = this.#achievement(id);
       const total = [0, 3, 47, 12, 1, 26][achievement.id % 6]!;
       const comments = Array.from({ length: Math.min(COMMENTS_PAGE, Math.max(0, total - offset)) }, (_, i): Comment => {

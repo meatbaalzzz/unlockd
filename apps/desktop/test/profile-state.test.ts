@@ -60,13 +60,25 @@ describe("what the web API tells", () => {
     const { app, state } = await started();
     await app.loadSet("lantern-of-ossel");
     const long = state().sets["lantern-of-ossel"]!.value!.achievements.find((a) => a.id % 6 === 2)!;
-    await Promise.all([app.loadDetail(long.id), app.loadComments(long.id)]);
+    await Promise.all([app.loadDetail(state().games!.find((g) => g.id === "lantern-of-ossel")!.ra!.game_id, long.id), app.loadComments(long.id), app.loadRecent(long.id)]);
     expect(state().details[long.id]).toMatchObject({ state: "ready", value: { id: long.id, unlocks: long.unlocks } });
+    expect(state().recent[long.id]!.value).toHaveLength(12);
     expect(state().comments[long.id]!.value).toMatchObject({ total: 47, next: 20 });
     await app.moreComments(long.id);
     await app.moreComments(long.id);
     expect(state().comments[long.id]!.value!.comments).toHaveLength(47);
     expect(state().comments[long.id]!.value!.next).toBeNull();
+  });
+
+  it("keeps other people out while the daemon says so, and still gives the detail", async () => {
+    const { app, state } = await started({ scene: "private" });
+    expect(state().community).toBe(false);
+    await app.loadSet("lantern-of-ossel");
+    const { ra, achievements: [one] } = state().sets["lantern-of-ossel"]!.value!;
+    await Promise.all([app.loadDetail(ra.game_id, one!.id), app.loadComments(one!.id), app.loadRecent(one!.id)]);
+    expect(state().details[one!.id]!.state).toBe("ready");
+    expect(state().comments[one!.id]).toMatchObject({ state: "error", value: null, error: { code: "unsupported" } });
+    expect(state().recent[one!.id]).toMatchObject({ state: "error", value: null, error: { code: "unsupported" } });
   });
 
   it("reads the set of a game that is not on the shelf", async () => {

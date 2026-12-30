@@ -131,14 +131,19 @@ export interface Unlocks {
 
 export interface AchievementDetail {
   id: number;
-  ra: RaGame;
   author: string | null;
   created_at: number | null;
   modified_at: number | null;
   unlocks: number;
   unlocks_hardcore: number;
   players: number;
-  recent: { user: string; avatar_url: string; at: number; hardcore: boolean }[];
+}
+
+export interface RecentUnlock {
+  user: string;
+  avatar_url: string;
+  at: number;
+  hardcore: boolean;
 }
 
 export interface Comment {
@@ -214,6 +219,8 @@ export interface Status {
   sessions: Session[];
   server: ServerState;
   warnings: string[];
+  /** Other people's comments and unlocks may be shown. One constant in the engine decides. */
+  community: boolean;
 }
 
 export interface QuiverGame {
@@ -257,7 +264,8 @@ export interface Methods {
   "profile.games": [Fresh, ProfileGame[]];
   "profile.unlocks": [Fresh & { before?: number }, Unlocks];
   "ra.set": [Fresh & { game_id: number }, AchievementSet];
-  "achievement.detail": [Fresh & { id: number }, AchievementDetail];
+  "achievement.detail": [Fresh & { id: number; game_id: number }, AchievementDetail];
+  "achievement.recent": [Fresh & { id: number }, RecentUnlock[]];
   "achievement.comments": [Fresh & { id: number; offset?: number }, Comments];
   "achievement.week": [Fresh, Week | null];
   "library.list": [void, Game[]];
