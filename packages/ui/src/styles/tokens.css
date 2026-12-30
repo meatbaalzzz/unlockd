@@ -41,7 +41,25 @@
 
     --time-fast: 120ms;
     --time-base: 200ms;
+    --time-slip: 280ms;
     --ease-out: cubic-bezier(0.22, 0.8, 0.36, 1);
+    --press-scale: 0.97;
+    --time-press: 90ms;
+  }
+
+  /* The two ways to ask for less: the system's, unless overridden, and setMotionPreference(). */
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-motion="full"]) {
+      --time-slip: 0ms;
+      --press-scale: 1;
+      --time-press: 0ms;
+    }
+  }
+
+  :root[data-motion="reduced"] {
+    --time-slip: 0ms;
+    --press-scale: 1;
+    --time-press: 0ms;
   }
 
   :root,
@@ -65,6 +83,12 @@
     --gold-text: #f4c34e;
     /* Control outlines need 3:1 against every surface, which hairlines do not have. */
     --edge: #737a8c;
+    /* Rarity, cold to hot, for words and marks. Frames and sparkles have their own fixed paints. */
+    --tier-common: #a7acb9;
+    --tier-uncommon: #5fc4b4;
+    --tier-rare: #74b3f7;
+    --tier-epic: #f58bb4;
+    --tier-legendary: #ff8a4c;
     --scrim: rgb(8 9 12 / 0.72);
   }
 
@@ -86,6 +110,11 @@
     --standby-text: #8d5c00;
     --gold-text: #8a5f00;
     --edge: #7d7b76;
+    --tier-common: #5c606b;
+    --tier-uncommon: #13706a;
+    --tier-rare: #255fb5;
+    --tier-epic: #ad2a6c;
+    --tier-legendary: #b0410f;
     --scrim: rgb(27 29 34 / 0.5);
   }
 }

@@ -24,7 +24,8 @@ function contrast(a: string, b: string): number {
 }
 
 const SURFACES = ["bg", "panel", "raised"];
-const TEXT = ["text", "muted", "danger", "gold-text", "live-text", "standby-text"];
+const TEXT = ["text", "muted", "danger", "gold-text", "live-text", "standby-text",
+  "tier-common", "tier-uncommon", "tier-rare", "tier-epic", "tier-legendary"];
 const FILLS = ["signal", "edge", "live", "standby", "gold", "danger"];
 
 describe.each(["graphite", "bone"])("%s", (appearance) => {

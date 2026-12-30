@@ -47,6 +47,12 @@ describe("server rendering", () => {
         <ui.TextField label="Name" error="Bad" />
         <ui.Slider label="S" min={0} max={1} value={0.5} onValueChange={() => {}} />
         <ui.Progress label="P" value={3} max={0} />
+        {ui.TIERS.map((tier) => <ui.RarityBadge key={tier} tier={tier} id="warp" play />)}
+        <ui.CompletedFrame><i /></ui.CompletedFrame>
+        <ui.Tabs label="T" tabs={[{ value: "a", label: "A" }]} value="a" onValueChange={() => {}}>x</ui.Tabs>
+        <ui.Tooltip label="L"><button type="button">B</button></ui.Tooltip>
+        <ui.Reveal name="ssr"><i /></ui.Reveal> <ui.CountUp value={3} from={0} />
+        <ui.CompletionCelebration art={<i />} title="Done" onDone={() => {}} />
       </>,
     );
     expect(html).toContain("u-wordmark");

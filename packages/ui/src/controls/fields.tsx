@@ -1,4 +1,6 @@
-import { useId, type CSSProperties, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
+import { useId, useRef, type CSSProperties, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
+import { Tooltip } from "./Tooltip";
+import { useIndicator } from "./indicator";
 import "./controls.css";
 
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size" | "prefix"> {
@@ -135,15 +137,20 @@ export function SegmentedControl<V extends string>({
   label, options, value, onValueChange, iconsOnly = false, size = "md", className,
 }: SegmentedControlProps<V>) {
   const name = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const indicator = useIndicator(root, value);
   return (
     <div
+      ref={root}
       role="radiogroup"
       aria-label={label}
       className={className ? `u-segments ${className}` : "u-segments"}
       data-size={size}
     >
-      {options.map((option) => (
-        <label key={option.value} className="u-segments__item" title={iconsOnly ? option.label : undefined}>
+      <span ref={indicator} className="u-segments__indicator" aria-hidden="true" />
+      {options.map((option) => {
+        const item = (
+        <label key={option.value} className="u-segments__item" data-current={option.value === value ? "" : undefined}>
           <input
             type="radio"
             name={name}
@@ -157,7 +164,9 @@ export function SegmentedControl<V extends string>({
             <span className={iconsOnly ? "u-visually-hidden" : undefined}>{option.label}</span>
           </span>
         </label>
-      ))}
+        );
+        return iconsOnly ? <Tooltip key={option.value} label={option.label} naming>{item}</Tooltip> : item;
+      })}
     </div>
   );
 }
@@ -170,10 +179,12 @@ export interface ProgressProps {
   valueText?: string;
   /** Gold at 100 %. For achievement sets; leave off for ordinary work. */
   mastery?: boolean;
+  /** Grows from empty when it appears. For one bar that leads a view, not for a wall of them. */
+  grow?: boolean;
   className?: string;
 }
 
-export function Progress({ label, value, max, valueText, mastery = false, className }: ProgressProps) {
+export function Progress({ label, value, max, valueText, mastery = false, grow = false, className }: ProgressProps) {
   const share = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
   return (
     <div
@@ -184,6 +195,7 @@ export function Progress({ label, value, max, valueText, mastery = false, classN
       aria-valuenow={Math.min(max, Math.max(0, value))}
       aria-valuetext={valueText ?? `${value}/${max}`}
       className={className ? `u-progress ${className}` : "u-progress"}
+      data-grow={grow ? "" : undefined}
       data-full={mastery && share === 1 ? "" : undefined}
       style={{ "--share": share } as CSSProperties}
     >

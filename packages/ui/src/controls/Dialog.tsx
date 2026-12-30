@@ -1,11 +1,10 @@
-import { gsap } from "gsap";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { withMotion } from "../motion/motion";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { fade, pop } from "../motion/gestures";
+import { useLayout } from "../motion/layout";
+import { travel } from "../motion/travel";
 import { IconButton } from "./Button";
 import { Icon } from "./Icon";
 import "./controls.css";
-
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -23,9 +22,11 @@ export interface DialogProps {
   /** False for steps that must be answered: Escape and clicks outside do nothing. */
   dismissible?: boolean;
   /**
-   * Runs before the first painted frame, with the dialog laid out. The place for
-   * `travel(cover, panel.querySelector("[data-cover]"))`.
+   * What was clicked. It travels to the element marked `data-travel` inside the dialog, and back when
+   * it closes. Asked again at that moment, so a dialog that moved on can return somewhere else.
    */
+  origin?: () => Element | null | undefined;
+  /** Runs before the first painted frame, with the dialog laid out. */
   onOpened?: (panel: HTMLElement) => void;
   children?: ReactNode;
   className?: string;
@@ -37,23 +38,31 @@ export interface DialogProps {
  */
 export function Dialog({
   open, onClose, title, hideTitle = false, size = "md", footer, closeLabel = "Close",
-  dismissible = true, onOpened, children, className,
+  dismissible = true, origin, onOpened, children, className,
 }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
   const opened = useRef(onOpened);
   opened.current = onOpened;
+  const from = useRef(origin);
+  if (open) from.current = origin;
   const pressedOutside = useRef(false);
   const heading = useId();
   // Content stays mounted until the exit has played.
   const [present, setPresent] = useState(open);
   if (open && !present) setPresent(true);
 
-  useIsomorphicLayoutEffect(() => {
+  // What it showed while open. Owners usually let go of their selection when they close.
+  const last = useRef({ title, footer, children });
+  if (open) last.current = { title, footer, children };
+  const shown = last.current;
+
+  useLayout(() => {
     const host = dialog.current;
     const box = panel.current;
     if (!host || !box || !present) return;
+    const traveller = () => box.querySelector("[data-travel]");
 
     if (open) {
       if (!host.open) {
@@ -62,28 +71,26 @@ export function Dialog({
         first.focus({ preventScroll: true });
         opened.current?.(box);
       }
-      const media = withMotion(null, (reduced) => {
-        gsap.fromTo(scrim.current, { opacity: 0 }, { opacity: 1, duration: reduced ? 0.12 : 0.18, ease: "none" });
-        gsap.fromTo(
-          box,
-          { opacity: 0, y: reduced ? 0 : 12 },
-          { opacity: 1, y: 0, duration: reduced ? 0.12 : 0.24, ease: "power2.out", clearProps: "transform" },
-        );
-      });
-      return () => media.revert();
+      travel(from.current?.() ?? null, traveller());
+      const gestures = [fade(scrim.current, "in"), pop(box, "in")];
+      return () => gestures.forEach((gesture) => gesture.stop());
     }
 
+    let current = true;
+    let pending = 2;
     const finish = () => {
+      if (!current || --pending > 0) return;
       host.close();
       setPresent(false);
     };
-    const media = withMotion(null, (reduced) => {
-      gsap.to(scrim.current, { opacity: 0, duration: reduced ? 0.12 : 0.18, ease: "none" });
-      gsap.to(box, {
-        opacity: 0, y: reduced ? 0 : 8, duration: reduced ? 0.12 : 0.18, ease: "power2.in", onComplete: finish,
-      });
-    });
-    return () => media.revert();
+    const flight = travel(traveller(), from.current?.() ?? null, 0.22);
+    if (flight) void flight.finished.then(finish);
+    else pending--;
+    const gestures = [fade(scrim.current, "out"), pop(box, "out", { onDone: finish })];
+    return () => {
+      current = false;
+      gestures.forEach((gesture) => gesture.stop());
+    };
   }, [open, present]);
 
   // Unmounting while open must not leave the page inert.
@@ -148,13 +155,13 @@ export function Dialog({
           {present ? (
             <>
               <header className={hideTitle ? "u-dialog__header u-dialog__header--bare" : "u-dialog__header"}>
-                <h2 id={heading} className={hideTitle ? "u-visually-hidden" : "u-dialog__title"}>{title}</h2>
+                <h2 id={heading} className={hideTitle ? "u-visually-hidden" : "u-dialog__title"}>{shown.title}</h2>
                 {dismissible ? (
                   <IconButton label={closeLabel} icon={<Icon name="close" />} onClick={onClose} />
                 ) : null}
               </header>
-              <div className="u-dialog__body">{children}</div>
-              {footer ? <footer className="u-dialog__footer">{footer}</footer> : null}
+              <div className="u-dialog__body">{shown.children}</div>
+              {shown.footer ? <footer className="u-dialog__footer">{shown.footer}</footer> : null}
             </>
           ) : null}
         </div>
