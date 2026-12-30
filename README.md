@@ -6,7 +6,7 @@
 </h1>
 
 <p align="center">
-  <strong>RetroAchievements for native PC ports on Linux.</strong><br>
+<strong style="font-size: 24px;">RetroAchievements for native PC ports on Linux.</strong><br>  
   One account for your recomps and decomps. Achievements for games that left the emulator.
 </p>
 
