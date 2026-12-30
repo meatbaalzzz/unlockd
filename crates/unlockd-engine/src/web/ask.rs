@@ -6,10 +6,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use unlockd_types::{
     Achievement, AchievementDetail, AchievementSet, AchievementType, Award, Comment, Comments,
-    Console, Profile, ProfileGame, ProfileUnlock, RaGame, Rank, Unlocker, Unlocks, Week,
+    Console, Master, Profile, ProfileGame, ProfileUnlock, RaGame, Rank, RecentUnlock, Unlocks,
+    Week,
 };
 
-use super::wire::{Earned, GameInfo, Named, Progress, Talk, Unlocked, User};
+use super::wire::{Earned, GameInfo, MasterRow, Named, Progress, Talk, Unlockers, User, Weekly};
 use super::{Ask, BUSY, Web};
 use crate::EngineError;
 
@@ -34,6 +35,11 @@ const PAGE_REQUESTS: usize = 8;
 const COMMENTS: u32 = 20;
 const COMMENT_LENGTH: usize = 2000;
 const RECENT: usize = 12;
+const MASTERS: usize = 10;
+
+/// What a comment is about, as the web API numbers it.
+const ABOUT_GAME: &str = "1";
+const ABOUT_ACHIEVEMENT: &str = "2";
 
 fn kind(name: &str) -> Option<AchievementType> {
     match name {
@@ -393,16 +399,33 @@ impl Ask<'_> {
         Ok(set)
     }
 
-    pub fn detail(&self, id: u32) -> Result<AchievementDetail, EngineError> {
+    pub fn detail(&self, id: u32, game: u32) -> Result<AchievementDetail, EngineError> {
+        let info = self.info(game)?;
+        let a = info.achievements.iter().find(|a| a.id == id && id != 0);
+        let a = a.ok_or_else(not_found)?;
+        Ok(AchievementDetail {
+            id,
+            author: some(&a.author),
+            created_at: a.created.0,
+            modified_at: a.modified.0,
+            unlocks: a.holders,
+            unlocks_hardcore: a.holders_hardcore,
+            players: info.players,
+        })
+    }
+
+    pub fn recent(&self, id: u32) -> Result<Vec<RecentUnlock>, EngineError> {
+        self.web.community()?;
         // Some more than are shown, because a player may be in it once for each mode.
         let query = [("a", id.to_string()), ("c", "50".into()), ("o", "0".into())];
         let query = query.each_ref().map(|(k, v)| (*k, v.as_str()));
-        let d: Arc<Unlocked> = self.get("GetAchievementUnlocks", &query, PLAYER, self.since)?;
-        if d.achievement.id == 0 {
+        let answer: Arc<Unlockers> =
+            self.get("GetAchievementUnlocks", &query, PLAYER, self.since)?;
+        if answer.achievement.id == 0 {
             return Err(not_found());
         }
-        let mut recent: Vec<Unlocker> = Vec::new();
-        for row in &d.recent {
+        let mut recent: Vec<RecentUnlock> = Vec::new();
+        for row in &answer.rows {
             let (false, Some(at)) = (row.user.is_empty(), row.at.0) else {
                 continue;
             };
@@ -411,7 +434,7 @@ impl Ask<'_> {
                     known.hardcore |= row.hardcore;
                     known.at = known.at.max(at);
                 }
-                None => recent.push(Unlocker {
+                None => recent.push(RecentUnlock {
                     user: row.user.clone(),
                     avatar_url: self.web.avatar(&row.user),
                     at,
@@ -421,34 +444,55 @@ impl Ask<'_> {
         }
         recent.sort_by_key(|u| std::cmp::Reverse(u.at));
         recent.truncate(RECENT);
-        // This answer has no picture of the game.
-        let icon = self.progression(d.game.id).map(|g| g.icon.clone());
-        Ok(AchievementDetail {
-            id: d.achievement.id,
-            ra: self
-                .web
-                .game(d.game.id, &d.game.title, &icon.unwrap_or_default()),
-            author: some(&d.achievement.author),
-            created_at: d.achievement.created.0,
-            modified_at: d.achievement.modified.0,
-            unlocks: d.unlocks,
-            unlocks_hardcore: d.unlocks_hardcore,
-            players: d.players,
-            recent,
-        })
+        Ok(recent)
     }
 
-    pub fn comments(&self, id: u32, offset: u32) -> Result<Comments, EngineError> {
+    /// Who mastered a game last.
+    pub fn masters(&self, game: u32) -> Result<Vec<Master>, EngineError> {
+        self.web.community()?;
+        let query = [("g", game.to_string()), ("t", "1".into())];
+        let query = query.each_ref().map(|(k, v)| (*k, v.as_str()));
+        let rows: Arc<Vec<MasterRow>> =
+            self.get("GetGameRankAndScore", &query, PLAYER, self.since)?;
+        // For a game that does not exist: `{"success": false}`, read as one row without a name.
+        if !rows.is_empty() && rows.iter().all(|m| m.user.is_empty()) {
+            return Err(not_found());
+        }
+        let mut masters: Vec<_> = rows
+            .iter()
+            .filter_map(|m| {
+                Some(Master {
+                    user: some(&m.user)?,
+                    avatar_url: self.web.avatar(&m.user),
+                    at: m.at.0?,
+                })
+            })
+            .collect();
+        masters.sort_by_key(|m| std::cmp::Reverse(m.at));
+        masters.truncate(MASTERS);
+        Ok(masters)
+    }
+
+    pub fn game_comments(&self, game: u32, offset: u32) -> Result<Comments, EngineError> {
+        self.comments(ABOUT_GAME, game, offset)
+    }
+
+    pub fn achievement_comments(&self, id: u32, offset: u32) -> Result<Comments, EngineError> {
+        self.comments(ABOUT_ACHIEVEMENT, id, offset)
+    }
+
+    fn comments(&self, about: &str, id: u32, offset: u32) -> Result<Comments, EngineError> {
+        self.web.community()?;
         let (id, count, from) = (id.to_string(), COMMENTS.to_string(), offset.to_string());
         let query = [
             ("i", id.as_str()),
-            ("t", "2"),
+            ("t", about),
             ("sort", "-submitted"),
             ("c", &count),
             ("o", &from),
         ];
         let page: Arc<Talk> = self.get("GetComments", &query, PLAYER, self.since)?;
-        // The site logs changes to the achievement as comments by this user.
+        // The site logs changes to a set as comments by this user.
         let people = page.rows.iter().filter(|c| c.user != "Server");
         let comments: Vec<_> = people
             .filter_map(|c| {
@@ -470,7 +514,7 @@ impl Ask<'_> {
     }
 
     pub fn week(&self) -> Result<Option<Week>, EngineError> {
-        let week: Arc<Unlocked> = self.get("GetAchievementOfTheWeek", &[], PLAYER, self.since)?;
+        let week: Arc<Weekly> = self.get("GetAchievementOfTheWeek", &[], PLAYER, self.since)?;
         let a = &week.achievement;
         if a.id == 0 {
             return Ok(None);

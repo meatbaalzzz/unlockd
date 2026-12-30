@@ -20,6 +20,10 @@ use crate::EngineError;
 use crate::http::{DEFAULT_HOST, UNEXPECTED, connect, describe, receive};
 use wire::{Read, Wire};
 
+/// Whether to read and show what other people do: their unlocks, comments and avatars. Off until
+/// RetroAchievements agrees to it. Nothing else decides on this.
+const COMMUNITY: bool = false;
+
 const MEDIA_HOST: &str = "https://media.retroachievements.org";
 /// Rest between the end of a request and the next one.
 const GAP: Duration = Duration::from_millis(200);
@@ -173,6 +177,17 @@ impl Web {
                 _ => false,
             }
         });
+    }
+
+    /// An error where other people's activity is off limits. A server on this machine, the only
+    /// kind reached without encryption, is a simulated one and its people are invented.
+    pub fn community(&self) -> Result<(), EngineError> {
+        if COMMUNITY || self.host.starts_with("http://") {
+            return Ok(());
+        }
+        Err(EngineError::Unsupported(
+            "other players' activity is turned off".into(),
+        ))
     }
 
     fn forget_if(&self, stale: impl Fn(&str) -> bool) {

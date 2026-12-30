@@ -83,6 +83,24 @@ const COMMENTS: &[(&str, &str)] = &[
     ("mothlight", "Mucho más fácil con la capa azul."),
 ];
 
+const GAME_COMMENTS: &[(&str, &str)] = &[
+    (
+        "Marisol",
+        "Best soundtrack on the console, and the set makes you hear all of it.",
+    ),
+    (
+        "Rook",
+        "Finally finished it. The last third is much harder than the rest.",
+    ),
+    ("bitbaker", "Which version does the set expect?"),
+    ("Server", "Set revised: two achievements changed"),
+    ("NeonHeron", "The one on the label, with the blue logo."),
+    (
+        "PaperTiger",
+        "Empezad por los del primer mapa.\nLuego ya no se puede volver.",
+    ),
+];
+
 fn id(game: usize, index: usize) -> u32 {
     900_200 + game as u32 * 100 + index as u32
 }
@@ -137,6 +155,12 @@ impl MockServer {
                 if g == 4 || (i + g) % 5 == 0 {
                     self.unlock_at(id(g, i), when + (i as u64 % 2) * 3 * DAY, true);
                 }
+            }
+            // The first game has pages of them, and the last one none.
+            for c in 0..[45, 4, 12, 1, 23][g % 5] * usize::from(size > 0) {
+                let (user, text) = GAME_COMMENTS[(c + g) % GAME_COMMENTS.len()];
+                let when = now() - (200 - c as u64 * 4) * DAY + g as u64 * 991;
+                self.game_comment(9002 + g as u32, user, when, text);
             }
             for i in 0..size {
                 let count = [3, 0, 7, 1, 45][(i + g) % 5];

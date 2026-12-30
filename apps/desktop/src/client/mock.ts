@@ -4,7 +4,7 @@ import { ApiError, type Listener, type Transport } from "./client";
 import { PLAYERS, REMARKS } from "./mock-data";
 import type {
   Account, Achievement, AchievementDetail, AchievementSet, Award, Comment, Comments, Console, DaemonEvent, Game, Kind,
-  Methods, NewGame, Profile, ProfileGame, ProfileUnlock, QuiverGame, RaGame, RecentUnlock, Session, Settings, SettingsPatch, Status, Support,
+  Master, Methods, NewGame, Profile, ProfileGame, ProfileUnlock, QuiverGame, RaGame, RecentUnlock, Session, Settings, SettingsPatch, Status, Support,
   Unlocks, Week,
 } from "./types";
 
@@ -192,6 +192,16 @@ export class MockTransport implements Transport {
     return JSON.parse(JSON.stringify((await answer(params)) ?? null)) as unknown;
   }
 
+  #comments(about: number, total: number, offset: number): Comments {
+    const comments = Array.from({ length: Math.min(COMMENTS_PAGE, Math.max(0, total - offset)) }, (_, i): Comment => {
+      const nth = offset + i;
+      const user = PLAYERS[(pick(about, 20) + nth * 3) % PLAYERS.length]!;
+      return { user, avatar_url: this.#avatar(user), at: Date.now() - (nth * nth + 1) * 1.3 * DAY, text: REMARKS[(about + nth * 4) % REMARKS.length]! };
+    });
+    const next = offset + comments.length;
+    return { comments, total, next: next < total ? next : null };
+  }
+
   #community(): void {
     if (this.scene === "private") throw new ApiError("unsupported", "other people's activity is switched off");
     this.#withKey();
@@ -294,14 +304,22 @@ export class MockTransport implements Transport {
       await this.#wait(this.delay * 2);
       this.#community();
       const { achievement } = this.#achievement(id);
-      const total = [0, 3, 47, 12, 1, 26][achievement.id % 6]!;
-      const comments = Array.from({ length: Math.min(COMMENTS_PAGE, Math.max(0, total - offset)) }, (_, i): Comment => {
-        const nth = offset + i;
-        const user = PLAYERS[(pick(id, 20) + nth * 3) % PLAYERS.length]!;
-        return { user, avatar_url: this.#avatar(user), at: Date.now() - (nth * nth + 1) * 1.3 * DAY, text: REMARKS[(id + nth * 4) % REMARKS.length]! };
+      return this.#comments(id, [0, 3, 47, 12, 1, 26][achievement.id % 6]!, offset);
+    },
+    "ra.comments": async ({ game_id, offset = 0 }): Promise<Comments> => {
+      await this.#wait(this.delay * 2);
+      this.#community();
+      this.#raSet(game_id);
+      return this.#comments(game_id, [2, 38, 0, 24][game_id % 4]!, offset);
+    },
+    "ra.masters": async ({ game_id }): Promise<Master[]> => {
+      await this.#wait(this.delay * 2);
+      this.#community();
+      this.#raSet(game_id);
+      return Array.from({ length: game_id % 3 === 0 ? 0 : 10 }, (_, i) => {
+        const user = PLAYERS[(pick(game_id, 17) + i) % PLAYERS.length]!;
+        return { user, avatar_url: this.#avatar(user), at: Date.now() - (i * i + 1) * 0.9 * DAY };
       });
-      const next = offset + comments.length;
-      return { comments, total, next: next < total ? next : null };
     },
     "achievement.week": (): Week => {
       this.#withKey();

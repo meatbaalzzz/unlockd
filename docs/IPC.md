@@ -66,6 +66,7 @@ type Unlocks = { unlocks: ProfileUnlock[] /* newest first */; next: number | nul
 type AchievementDetail = { id: number; author: string | null; created_at: number | null; modified_at: number | null;
   unlocks: number; unlocks_hardcore: number; players: number };
 type RecentUnlock = { user: string; avatar_url: string; at: number; hardcore: boolean };
+type Master = { user: string; avatar_url: string; at: number };
 type Comment = { user: string; avatar_url: string; at: number; text: string };
 type Comments = { comments: Comment[] /* newest first, 20 at most */; total: number; next: number | null /* pass as `offset` */ };
 type Week = { achievement: Achievement; ra: RaGame; console_name: string; starts_at: number | null };
@@ -87,6 +88,8 @@ type Week = { achievement: Achievement; ra: RaGame; console_name: string; starts
 | `achievement.detail` | `{id, game_id}` | `AchievementDetail` |
 | `achievement.recent` | `{id}` | `RecentUnlock[]`, 12 at most, newest first. Community |
 | `achievement.comments` | `{id, offset?}` | `Comments`. Community |
+| `ra.comments` | `{game_id, offset?}` | `Comments` about the game. Community |
+| `ra.masters` | `{game_id}` | `Master[]`, who mastered it last (hardcore), 10 at most, newest first. Empty for games mastered by fewer than 10 players. Community |
 | `achievement.week` | | `Week` or `null` |
 | `library.list` | | `Game[]` |
 | `library.add` | `{name, executable?, rom?, kind?, console_id?}` | `Game` |
@@ -104,7 +107,7 @@ type Week = { achievement: Achievement; ra: RaGame; console_name: string; starts
 `profile.*`, `ra.set`, `achievement.*` answer `no_web_key` without a key and `auth_failed` when
 RetroAchievements rejects it.
 
-The two methods marked as community carry other people's names, avatars and words. One constant in
+The methods marked as community carry other people's names, avatars and words. One constant in
 the engine decides on them, off until RetroAchievements agrees. While it is off they answer
 `unsupported` without asking anybody, and `Status.community` is false. Against a server on this
 machine, which is a simulated one, they always work.

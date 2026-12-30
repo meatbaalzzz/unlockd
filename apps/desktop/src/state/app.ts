@@ -1,6 +1,6 @@
 import { ApiError, type Client } from "../client/client";
 import type {
-  Account, Achievement, AchievementDetail, AchievementSet, Autostart, Comments, Connection, DaemonEvent, Game, NewGame, RecentUnlock,
+  Account, Achievement, AchievementDetail, AchievementSet, Autostart, Comments, Connection, DaemonEvent, Game, Master, NewGame, RecentUnlock,
   Profile, ProfileGame, QuiverScan, ServerState, Session, Settings, SettingsPatch, Unlocks, Week,
 } from "../client/types";
 import { createStore, type Store } from "./store";
@@ -34,11 +34,14 @@ export interface WebState {
   comments: ById<Comments>;
   /** By achievement id: who got it last. Like the comments, only while `community` is on. */
   recent: ById<RecentUnlock[]>;
+  /** By RetroAchievements game id, under the same condition. */
+  gameComments: ById<Comments>;
+  masters: ById<Master[]>;
   /** By RetroAchievements game id: games that may not be on the shelf. */
   raSets: ById<AchievementSet>;
 }
 
-const NOTHING_YET: WebState = { profile: null, profileGames: null, unlocks: null, week: null, details: {}, comments: {}, recent: {}, raSets: {} };
+const NOTHING_YET: WebState = { profile: null, profileGames: null, unlocks: null, week: null, details: {}, comments: {}, recent: {}, gameComments: {}, masters: {}, raSets: {} };
 
 export interface AppState extends WebState {
   connection: Connection;
@@ -414,7 +417,7 @@ export class App {
   // `load…` asks when there is nothing recent, `fresh` in any case. None of them rejects: the
   // failure is in the state, next to the last good value.
 
-  #web<T>(field: "details" | "comments" | "recent" | "raSets", id: number, loaded: Loaded<T>): void {
+  #web<T>(field: "details" | "comments" | "recent" | "gameComments" | "masters" | "raSets", id: number, loaded: Loaded<T>): void {
     this.store.set((s) => ({ [field]: { ...s[field], [id]: loaded } }) as Partial<AppState>);
   }
 
@@ -472,6 +475,28 @@ export class App {
       `comments.${id}`, () => this.store.get().comments[id], (loaded) => this.#web("comments", id, loaded),
       (f) => this.client.call("achievement.comments", { ...f, id }), fresh,
     );
+
+  loadGameComments = (gameId: number, fresh = false): Promise<void> =>
+    this.#loadWeb(
+      `gameComments.${gameId}`, () => this.store.get().gameComments[gameId], (loaded) => this.#web("gameComments", gameId, loaded),
+      (f) => this.client.call("ra.comments", { ...f, game_id: gameId }), fresh,
+    );
+
+  loadMasters = (gameId: number, fresh = false): Promise<void> =>
+    this.#loadWeb(
+      `masters.${gameId}`, () => this.store.get().masters[gameId], (loaded) => this.#web("masters", gameId, loaded),
+      (f) => this.client.call("ra.masters", { ...f, game_id: gameId }), fresh,
+    );
+
+  moreGameComments = async (gameId: number): Promise<void> => {
+    const now = this.store.get().gameComments[gameId]?.value;
+    if (!now || now.next === null) return;
+    const offset = now.next;
+    await this.#load("web", `gameComments.${gameId}`, now, (loaded) => this.#web("gameComments", gameId, loaded), async () => {
+      const older = await this.client.call("ra.comments", { game_id: gameId, offset });
+      return { comments: [...now.comments, ...older.comments], total: older.total, next: older.next };
+    });
+  };
 
   moreUnlocks = async (): Promise<void> => {
     const now = this.store.get().unlocks?.value;

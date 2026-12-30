@@ -172,7 +172,8 @@ impl State {
                 None => return (404, json!({"Achievement": {"ID": null}, "Unlocks": []})),
             },
             "GetComments" => {
-                let all = self.comments.get(&id("i")).map_or(&[][..], Vec::as_slice);
+                let all = self.comments.get(&(id("t"), id("i")));
+                let all = all.map_or(&[][..], Vec::as_slice);
                 let row = |c: &super::Comment| {
                     json!({
                         "User": c.user, "ULID": format!("01MOCK{}", c.user),
@@ -186,6 +187,10 @@ impl State {
                 };
                 json!({"Count": rows.len(), "Total": all.len(), "Results": rows})
             }
+            "GetGameRankAndScore" => match game(id("g")) {
+                Some(g) => masters(g),
+                None => json!({"success": false}),
+            },
             "GetAchievementOfTheWeek" => match self.found(WEEKLY) {
                 Some((g, a)) => {
                     let mut answer = self.unlockers(g, a, 50, 0);
@@ -330,6 +335,25 @@ impl State {
             "TotalPlayers": g.players, "Unlocks": rows,
         })
     }
+}
+
+/// The latest ones. The real service sends nothing until ten players have mastered a game.
+fn masters(g: &MockGame) -> Value {
+    let hardest = g.achievements.iter().map(|a| holders(g, a) / 2).min();
+    if hardest.unwrap_or(0) < 10 {
+        return json!([]);
+    }
+    let row = |(i, user): (usize, &&str)| {
+        let ago = (i as u64 + 1) * (40 + u64::from(g.id % 9)) * 7300;
+        json!({
+            "User": user, "ULID": format!("01MOCK{user}"), "NumAchievements": g.achievements.len(),
+            "TotalScore": g.achievements.iter().map(|a| a.points).sum::<u32>(),
+            "LastAward": plain(now() - ago),
+        })
+    };
+    let from = g.id as usize % OTHERS.len();
+    let players = OTHERS.iter().cycle().skip(from).take(10);
+    players.enumerate().map(row).collect()
 }
 
 fn icon(g: &MockGame) -> String {
