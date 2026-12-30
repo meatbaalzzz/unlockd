@@ -113,7 +113,8 @@ opacity over any game: opacity applies to the background only, never to the text
 - **Game page**: a full page with a way back, not a dialog. Hero art, progress, what is within
   reach, achievements as a badge grid with list view, filters and order. At the very bottom,
   "Unlink game" with confirmation that files are not touched. The same page, without files and
-  play, shows any game of your profile.
+  play, shows any game of your profile. Where the community switch is on, the page ends with who
+  mastered it last and what people say about it.
 - **Achievement dialog**: opens on a badge. Large badge, tier, how many have it, when you got it;
   then, where the community switch is on, recent unlocks and comments in tabs, loaded when
   seen. Complete without them. Arrows walk the set.

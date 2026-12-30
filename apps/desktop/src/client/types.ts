@@ -146,6 +146,13 @@ export interface RecentUnlock {
   hardcore: boolean;
 }
 
+/** Someone who has every achievement of a game, in hardcore mode. */
+export interface Master {
+  user: string;
+  avatar_url: string;
+  at: number;
+}
+
 export interface Comment {
   user: string;
   avatar_url: string;
@@ -267,6 +274,8 @@ export interface Methods {
   "achievement.detail": [Fresh & { id: number; game_id: number }, AchievementDetail];
   "achievement.recent": [Fresh & { id: number }, RecentUnlock[]];
   "achievement.comments": [Fresh & { id: number; offset?: number }, Comments];
+  "ra.comments": [Fresh & { game_id: number; offset?: number }, Comments];
+  "ra.masters": [Fresh & { game_id: number }, Master[]];
   "achievement.week": [Fresh, Week | null];
   "library.list": [void, Game[]];
   "library.add": [NewGame, Game];

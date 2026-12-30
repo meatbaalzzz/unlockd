@@ -81,6 +81,16 @@ describe("what the web API tells", () => {
     expect(state().recent[one!.id]).toMatchObject({ state: "error", value: null, error: { code: "unsupported" } });
   });
 
+  it("gives what others say about a game and who mastered it last", async () => {
+    const { app, state } = await started();
+    const game = state().games!.find((g) => g.id === "lantern-of-ossel")!.ra!.game_id;
+    await Promise.all([app.loadGameComments(game), app.loadMasters(game)]);
+    expect(state().gameComments[game]!.value).toMatchObject({ total: 38, next: 20 });
+    await app.moreGameComments(game);
+    expect(state().gameComments[game]!.value!.comments).toHaveLength(38);
+    expect(state().masters[game]!.value).toHaveLength(10);
+  });
+
   it("reads the set of a game that is not on the shelf", async () => {
     const { app, state } = await started();
     await app.loadProfileGames();
