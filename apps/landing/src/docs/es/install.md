@@ -6,13 +6,25 @@ Unlockd funciona en Linux de 64 bits. Es una versión alfa: RetroAchievements a�
 
 ## Arch Linux, CachyOS, Manjaro
 
-Unlockd está en el AUR. Con un ayudante como `paru` o `yay`:
+Cada versión trae un `PKGBUILD`, la receta de un paquete normal. Descarga la versión, la comprueba y se la entrega a pacman.
 
-```sh
-paru -S unlockd-bin
-```
+1. Instala las herramientas de empaquetado si no las tienes:
 
-Ya lo tienes en tu menú de aplicaciones. `paru` o `yay` lo actualizan con el resto del sistema.
+   ```sh
+   sudo pacman -S --needed base-devel
+   ```
+
+2. Descarga la receta en una carpeta vacía e instala:
+
+   ```sh
+   mkdir unlockd && cd unlockd
+   curl -LO https://github.com/meatbaalzzz/unlockd/releases/latest/download/PKGBUILD
+   makepkg -si
+   ```
+
+Unlockd ya está en tu menú de aplicaciones. Para actualizarlo, repite las dos últimas órdenes en la misma carpeta.
+
+Todavía no está en el AUR, porque ahora mismo el AUR no acepta cuentas nuevas. Si ves allí un paquete con este nombre, no es nuestro.
 
 ## Otras distribuciones: AppImage
 

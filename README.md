@@ -39,10 +39,12 @@ something, a notification appears over the game.
 
 ## Install
 
-On Arch Linux, CachyOS and others with the AUR:
+On Arch Linux, CachyOS and other distributions with pacman:
 
 ```sh
-paru -S unlockd-bin
+mkdir unlockd && cd unlockd
+curl -LO https://github.com/meatbaalzzz/unlockd/releases/latest/download/PKGBUILD
+makepkg -si
 ```
 
 On other distributions, download the AppImage from the
@@ -95,7 +97,7 @@ Colour means it is built and passes its tests. Grey is still locked.
 | <img src=".github/readme/hand-drawn-map.svg" width="48" alt=""> | **Desktop app** | Built | Library, profile, achievements by rarity and settings, in English and Spanish |
 | <img src=".github/readme/memory-card.svg" width="48" alt=""> | **Import from Quiver** | Built | You can also add games by hand |
 | <img src=".github/readme/small-key.svg" width="48" alt=""> | **Desktop notifications** | Built | What you get on GNOME and X11 |
-| <img src=".github/readme/four-am.svg" width="48" alt=""> | **First release** | Alpha | AppImage and AUR |
+| <img src=".github/readme/four-am.svg" width="48" alt=""> | **First release** | Alpha | AppImage and a package for Arch Linux |
 | <img src=".github/readme/channel-three-locked.svg" width="48" alt=""> | **Notifications over fullscreen games** | In progress | For Hyprland, Sway and KDE. Tested only on Sway so far |
 | <img src=".github/readme/secret-exit-locked.svg" width="48" alt=""> | **A real game** | Next | There is an [adapter for snesrecomp](integrations/snesrecomp/README.md), not tested inside a real port yet |
 | <img src=".github/readme/boss-door-locked.svg" width="48" alt=""> | **Hardcore and leaderboards** | Not planned | Casual mode only. There is no hidden switch |

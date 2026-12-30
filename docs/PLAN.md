@@ -85,7 +85,7 @@ parte del anterior y se fusionan en orden.
 | **3. Landing** | Página ES/EN con demo interactiva de temas | Se lee bien en móvil y escritorio, sin afirmaciones falsas |
 | **4. Primer juego real y paquete** | Integración con `snesrecomp`, PKGBUILD, AppImage | Un juego real desbloquea un logro real; instalable en Arch |
 | **4b. Experiencia** | Perfil, página de juego, detalle de logros, rareza y movimiento | Todo lo que un jugador consulta a diario en la web de RA se ve mejor en Unlockd, con datos de la API web y su propia clave |
-| **5a. Alfa pública** | GitHub Releases, AUR (`unlockd-bin`) | Se instala, conecta una cuenta y muestra su perfil. Los textos dicen qué falta |
+| **5a. Alfa pública** | GitHub Releases, con AppImage y receta para Arch | Se instala, conecta una cuenta y muestra su perfil. Los textos dicen qué falta |
 | 5b. Beta pública | User-Agent reconocido, primer juego real, medición de fiabilidad | Misma partida en emulador y en Unlockd, mismos logros |
 | 6. Expansión | N64ModernRuntime, psxrecomp, ports de Windows con Proton, extensión de GNOME, Flatpak | Por definir según adopción |
 
@@ -97,7 +97,7 @@ Coste total: 0. Todo sale del propio repositorio, sin constructores web, anuncio
 |---|---|---|
 | Landing | GitHub Pages, `meatbaalzzz.github.io/unlockd`, publicada por GitHub Actions desde `main` | Fase 3 |
 | Descargas (AppImage y sumas SHA-256) | GitHub Releases, generadas al crear una etiqueta `v*` | Fase 4 |
-| Arch Linux | AUR: `unlockd-bin`. `unlockd-git` no se publica: convertiría cada fusión en una versión | Fase 5a |
+| Arch Linux | `PKGBUILD` en cada versión. AUR (`unlockd-bin`) cuando vuelva a aceptar cuentas nuevas. `unlockd-git` no se publica: convertiría cada fusión en una versión | Fase 5a |
 | Flatpak | Flathub | Fase 6 |
 
 Un dominio propio es lo único que costaría dinero. Es opcional y se puede añadir después.

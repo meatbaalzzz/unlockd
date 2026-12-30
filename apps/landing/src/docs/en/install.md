@@ -6,13 +6,25 @@ Unlockd runs on 64-bit Linux. It is an alpha: RetroAchievements does not list it
 
 ## Arch Linux, CachyOS, Manjaro
 
-Unlockd is in the AUR. With an AUR helper such as `paru` or `yay`:
+Each release brings a `PKGBUILD`, the recipe of a normal package. It downloads the release, checks it and hands it to pacman.
 
-```sh
-paru -S unlockd-bin
-```
+1. Install the packaging tools if you do not have them:
 
-It is now in your applications menu. `paru` or `yay` update it with the rest of your system.
+   ```sh
+   sudo pacman -S --needed base-devel
+   ```
+
+2. Download the recipe into an empty folder and install:
+
+   ```sh
+   mkdir unlockd && cd unlockd
+   curl -LO https://github.com/meatbaalzzz/unlockd/releases/latest/download/PKGBUILD
+   makepkg -si
+   ```
+
+Unlockd is now in your applications menu. To update it, repeat the last two commands in the same folder.
+
+It is not in the AUR yet, because the AUR is not accepting new accounts at the moment. Any package with this name there is not ours.
 
 ## Other distributions: AppImage
 

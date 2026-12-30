@@ -29,6 +29,10 @@ Use versions with numbers and dots only, such as `0.1.0`. makepkg does not accep
 
 ## Publish to the AUR
 
+On hold: in December 2026 the AUR closed the registration of new accounts. It announces changes in
+the [Arch news](https://archlinux.org/news/). Until then the install guide uses the `PKGBUILD` of
+each release. When the package is in the AUR, change the guide and the README.
+
 Once: create an account at <https://aur.archlinux.org>, add your public SSH key to it, and
 register the package by cloning it. An empty repository is normal the first time.
 
