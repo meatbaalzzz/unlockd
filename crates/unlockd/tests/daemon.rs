@@ -394,6 +394,10 @@ fn a_game_is_played_from_launch_to_mastery() {
     let toast = c.event("overlay.toast", |t| t["kind"] == "connected");
     assert_eq!(toast["title"], "Demo Quest");
     assert_eq!(toast["description"], "0 of 5 achievements unlocked");
+    let on = c.event("overlay.challenges", |l| l[0]["title"] == "Five Hits Later");
+    assert_eq!(on.as_array().unwrap().len(), 1);
+    assert_eq!(on[0]["description"], "Defeat the boss");
+    c.event("overlay.toast", |t| t["title"] == "Five Hits Later");
     c.event("overlay.toast", |t| t["title"] == "Roll Credits");
     c.event("overlay.toast", |t| t["kind"] == "mastery");
     let s = c.event("session.updated", |s| s["unlocked"] == 5);
@@ -402,6 +406,13 @@ fn a_game_is_played_from_launch_to_mastery() {
     for award in w.server.calls("awardachievement") {
         assert_eq!(award.params["h"], "0", "casual only");
     }
+
+    let challenges: Vec<&Value> = c
+        .events
+        .iter()
+        .filter(|e| e["event"] == "overlay.challenges")
+        .collect();
+    assert_eq!(challenges.last().unwrap()["data"], json!([]), "it is over");
 
     let updates: Vec<&Value> = c
         .events
@@ -766,7 +777,12 @@ fn settings_are_merged_saved_and_announced() {
     c.ok("events.subscribe", json!({}));
     let s = c.ok(
         "settings.set",
-        json!({"overlay": {"theme": "dmg", "scale": 9.0}, "onboarded": true}),
+        json!({
+            "overlay": {
+                "theme": "dmg", "scale": 9.0, "volume": 2.0, "challenges": {"detail": "full", "theme": "arcade"},
+            },
+            "onboarded": true,
+        }),
     );
     assert_eq!(
         (&s["overlay"]["theme"], &s["overlay"]["scale"]),
@@ -774,6 +790,13 @@ fn settings_are_merged_saved_and_announced() {
     );
     assert_eq!(s["overlay"]["position"], "top-right");
     assert_eq!(s["overlay"]["opacity"], 0.95, "no f32 noise");
+    assert_eq!(s["overlay"]["volume"], 1.0);
+    let challenges = &s["overlay"]["challenges"];
+    assert_eq!(
+        (&challenges["detail"], &challenges["theme"]),
+        (&json!("full"), &json!("arcade"))
+    );
+    assert_eq!(challenges["position"], "bottom-right");
     assert_eq!(c.event("settings.changed", |_| true), s);
     w.stop();
     w.start();
@@ -1087,7 +1110,13 @@ fn a_preview_needs_no_session_and_accepts_changes() {
         (&t["kind"], &t["title"]),
         (&json!("mastery"), &json!("--hint=x"))
     );
-    // No overlay is installed here, so it also went out as a notification.
+    c.ok("overlay.preview_challenge", Value::Null);
+    let list = c.event("overlay.challenges", |l| l != &json!([]));
+    assert_eq!(list[0]["title"], "Feet Off the Floor");
+    // Nothing is playing, so there is nothing to turn down.
+    c.ok("overlay.sounding", json!({"ms": 100}));
+    assert_eq!(c.error("overlay.sounding", json!({})), "bad_request");
+    // No overlay is installed here, so the first one also went out as a notification.
     wait_for("a notification", || {
         w.read("home/notifications").contains("-- --hint=x")
     });

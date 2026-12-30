@@ -149,13 +149,21 @@ impl App {
     fn session_updated(&self, info: SessionInfo) {
         let mut st = lock(&self.state);
         let language = st.settings.language;
-        let Some(s) = st.sessions.get_mut(&info.port.session_id) else {
+        let id = info.port.session_id.clone();
+        let Some(s) = st.sessions.get_mut(&id) else {
             return;
         };
         if s.info != info {
             s.dirty = true;
         }
+        let challenges = s.info.challenges != info.challenges;
         s.info = info;
+        if challenges {
+            self.show_challenges(&st);
+        }
+        let Some(s) = st.sessions.get_mut(&id) else {
+            return;
+        };
         let Some(ra) = s.info.ra.clone() else { return };
         if s.info.state == SessionState::Active && !s.announced {
             s.announced = true;
@@ -180,6 +188,13 @@ impl App {
         self.hub.emit("session.ended", &st.session(&s));
         self.library_changed(st);
         self.overlay.sessions(st.sessions.len());
+        self.show_challenges(st);
+    }
+
+    /// The ones of every open game, though there is hardly ever more than one.
+    fn show_challenges(&self, st: &State) {
+        let all = st.sessions.values().flat_map(|s| &s.info.challenges);
+        self.overlay.challenges(all.cloned().collect());
     }
 
     fn unlocked(&self, session_id: &str, achievement: &Achievement) {
@@ -255,6 +270,7 @@ impl App {
         }
         drop(st);
         self.overlay.stop();
+        self.duck.stop();
         self.hub.close();
         let _ = fs::remove_file(self.paths.socket());
     }

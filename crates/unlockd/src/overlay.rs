@@ -1,5 +1,7 @@
 //! Decides how a toast reaches the screen: through the overlay process, which only runs
-//! while it is needed, or as a desktop notification where an overlay is impossible.
+//! while it is needed, or as a desktop notification where an overlay is impossible. The
+//! challenges in progress go the same way, but only to an overlay: as notifications they
+//! would be noise.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -8,7 +10,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, s
 use std::time::{Duration, Instant};
 
 use rustix::process::{Pid, Signal, getpgid, kill_process_group};
-use unlockd_types::Toast;
+use unlockd_types::{Challenge, Toast};
 
 use crate::log;
 use crate::paths::{is_executable, which};
@@ -17,6 +19,8 @@ use crate::server::{Conn, Hub, event_line};
 
 /// Exit status with which the overlay says the compositor has no layer shell.
 const UNSUPPORTED: i32 = 3;
+/// How long a challenge that is only a sample stays.
+const SAMPLE: Duration = Duration::from_secs(8);
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -57,6 +61,8 @@ enum Msg {
     Sessions(usize),
     Enabled(bool),
     Toast { toast: Toast, preview: bool },
+    Challenges(Vec<Challenge>),
+    PreviewChallenge(Challenge),
     Subscribed(Arc<Conn>),
     Exited(Option<i32>),
     Stop(SyncSender<()>),
@@ -77,6 +83,8 @@ impl Overlay {
             stop_at: None,
             retry_at: None,
             unsupported: false,
+            challenges: Vec::new(),
+            sample: None,
         };
         spawn_vital("overlay", move || s.run(&rx))?;
         Ok(Self(tx))
@@ -106,6 +114,14 @@ impl Overlay {
             toast,
             preview: true,
         });
+    }
+    /// The challenges in progress in every game. Replaces the previous list.
+    pub fn challenges(&self, list: Vec<Challenge>) {
+        self.send(Msg::Challenges(list));
+    }
+    /// Shows a challenge for a few seconds, even without a session.
+    pub fn preview_challenge(&self, challenge: Challenge) {
+        self.send(Msg::PreviewChallenge(challenge));
     }
     pub fn subscribed(&self, conn: Arc<Conn>) {
         self.send(Msg::Subscribed(conn));
@@ -147,6 +163,9 @@ struct Supervisor {
     retry_at: Option<Instant>,
     /// Asked again for every new session, since the user may change desktops.
     unsupported: bool,
+    challenges: Vec<Challenge>,
+    /// A challenge to look at, and when it goes away.
+    sample: Option<(Challenge, Instant)>,
 }
 
 impl Supervisor {
@@ -180,11 +199,16 @@ impl Supervisor {
             ChildState::Stopping { kill_at, .. } => Some(*kill_at),
             _ => None,
         });
-        [child, self.stop_at].into_iter().flatten().min()
+        let sample = self.sample.as_ref().map(|(_, until)| *until);
+        [child, self.stop_at, sample].into_iter().flatten().min()
     }
 
     fn check_deadlines(&mut self) {
         let now = Instant::now();
+        if self.sample.as_ref().is_some_and(|(_, until)| *until <= now) {
+            self.sample = None;
+            self.send_challenges();
+        }
         if self.stop_at.is_some_and(|t| t <= now) {
             self.stop_at = None;
             self.stop_child();
@@ -226,7 +250,20 @@ impl Supervisor {
                 }
             }
             Msg::Toast { toast, preview } => self.show(toast, preview),
+            Msg::Challenges(list) => {
+                if self.challenges != list {
+                    self.challenges = list;
+                    self.send_challenges();
+                }
+            }
+            Msg::PreviewChallenge(challenge) => {
+                self.keep_for_preview();
+                self.sample = Some((challenge, Instant::now() + SAMPLE));
+                self.send_challenges();
+            }
             Msg::Subscribed(conn) => {
+                // Even an empty list, for an overlay that comes back with an old one.
+                conn.send(event_line("overlay.challenges", &self.shown_challenges()));
                 let Some(child) = &mut self.child else { return };
                 if let ChildState::Starting { held, .. } = &mut child.state
                     && belongs_to(&conn, child.group)
@@ -246,12 +283,7 @@ impl Supervisor {
         if !self.enabled && !preview {
             return;
         }
-        if self.enabled {
-            if self.sessions == 0 {
-                self.stop_at = Some(Instant::now() + self.config.linger);
-            }
-            self.ensure_child();
-        }
+        self.keep_for_preview();
         // An overlay that is starting gets its copy once it is ready, so skip it here.
         let waiting = self.child.as_ref().and_then(|c| match c.state {
             ChildState::Ready => None,
@@ -271,6 +303,28 @@ impl Supervisor {
             Some(ChildState::Stopping { held, .. }) => held.push(toast),
             Some(ChildState::Starting { .. }) | None => notify(&toast),
         }
+    }
+
+    /// Has an overlay running for something that may come without a session.
+    fn keep_for_preview(&mut self) {
+        if self.enabled {
+            if self.sessions == 0 {
+                self.stop_at = Some(Instant::now() + self.config.linger);
+            }
+            self.ensure_child();
+        }
+    }
+
+    fn shown_challenges(&self) -> Vec<&Challenge> {
+        let sample = self.sample.iter().map(|(c, _)| c);
+        self.challenges.iter().chain(sample).collect()
+    }
+
+    /// Always the whole list, so that whoever missed one is right again with the next. An
+    /// overlay that is still starting gets it when it subscribes.
+    fn send_challenges(&self) {
+        self.hub
+            .emit("overlay.challenges", &self.shown_challenges());
     }
 
     fn ensure_child(&mut self) {
@@ -427,6 +481,8 @@ mod tests {
             stop_at: None,
             retry_at: None,
             unsupported: false,
+            challenges: Vec::new(),
+            sample: None,
         };
         (s, rx)
     }
@@ -479,6 +535,27 @@ mod tests {
         pump(&mut s, &rx, |_| starts(&log) == 2);
         s.stop_child();
         s.sessions = 0;
+        pump(&mut s, &rx, |s| s.child.is_none());
+    }
+
+    #[test]
+    fn a_sample_challenge_goes_away_by_itself() {
+        let (config, _log, _dir) = fixture("overlay-sample", "exec sleep 30");
+        let (mut s, rx) = supervisor(config);
+        let challenge = |id| Challenge {
+            id,
+            title: "Under par".into(),
+            description: String::new(),
+            badge_url: String::new(),
+        };
+        s.handle(Msg::Challenges(vec![challenge(1)]));
+        s.handle(Msg::PreviewChallenge(challenge(2)));
+        assert!(s.child.is_some());
+        assert_eq!(s.shown_challenges(), [&challenge(1), &challenge(2)]);
+        s.sample.as_mut().unwrap().1 = Instant::now() + Duration::from_millis(20);
+        pump(&mut s, &rx, |s| s.sample.is_none());
+        assert_eq!(s.shown_challenges(), [&challenge(1)]);
+        s.stop_child();
         pump(&mut s, &rx, |s| s.child.is_none());
     }
 

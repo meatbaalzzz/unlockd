@@ -28,6 +28,7 @@ use self::profile::{
     UnlockParams,
 };
 use self::requests::LoginParams;
+use crate::duck::Duck;
 use crate::error::{ApiError, ApiResult, Code};
 use crate::library::{Library, PortKey, StoredGame};
 use crate::overlay::{self, Overlay};
@@ -132,6 +133,7 @@ impl State {
             dropped_frames: s.info.dropped_frames,
             unlocked: s.info.unlocked,
             total: s.info.total,
+            challenges: s.info.challenges.clone(),
             started_at: s.info.started_at,
         }
     }
@@ -161,6 +163,7 @@ pub struct App {
     /// Unlocks (game and achievement) the server may not have had when `web` last asked.
     unsettled: Mutex<Vec<(Option<u32>, u32)>>,
     overlay: Overlay,
+    duck: Duck,
     watcher: OnceLock<Watcher>,
     checker: Mutex<Checker>,
     /// Serialises logins and logouts, which touch the network, the disk and the engine.
@@ -202,6 +205,7 @@ pub fn run() -> io::Result<()> {
         hub.clone(),
         state.settings.overlay.enabled,
     )?;
+    let duck = Duck::start()?;
     let credentials = state.login.as_ref().map(SavedLogin::credentials);
     let host = std::env::var("UNLOCKD_RA_HOST")
         .ok()
@@ -219,6 +223,7 @@ pub fn run() -> io::Result<()> {
         web,
         unsettled: Mutex::default(),
         overlay,
+        duck,
         watcher: OnceLock::new(),
         checker: Mutex::default(),
         account: Mutex::default(),
@@ -353,6 +358,14 @@ impl Handler for App {
             "settings.get" => to_value(&lock(&self.state).settings),
             "settings.set" => to_value(self.set_settings(p)?),
             "overlay.preview" => self.preview(p).map(|()| Value::Null),
+            "overlay.preview_challenge" => {
+                self.preview_challenge();
+                Ok(Value::Null)
+            }
+            "overlay.sounding" => {
+                self.sounding(params(p)?);
+                Ok(Value::Null)
+            }
             "autostart.get" => to_value(autostart::get()),
             "autostart.set" => {
                 #[derive(Deserialize)]
