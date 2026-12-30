@@ -158,12 +158,13 @@ impl App {
     pub(super) fn hash_for_port(&self, port: &PortInfo) -> Option<String> {
         let (id, rom) = {
             let st = lock(&self.state);
-            let game = st.library.match_port(&PortKey {
+            let key = PortKey {
                 port_id: &port.port_id,
                 port_name: &port.port_name,
                 console_id: port.console_id,
                 hash: None,
-            })?;
+            };
+            let game = st.match_port(&port.session_id, &key)?;
             (game.id.clone(), game.rom.clone()?)
         };
         if rom.hash.is_some() {

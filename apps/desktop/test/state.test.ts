@@ -54,6 +54,18 @@ describe("loading", () => {
     await vi.waitFor(() => expect(app.store.get().ready).toBe(true), 2000);
   });
 
+  it("believes the news over an answer that arrives later", async () => {
+    const mock = new MockTransport();
+    const connect = mock.connect.bind(mock);
+    mock.connect = async (listener) => {
+      listener.connection(await connect(listener));
+      return { state: "starting" };
+    };
+    const app = new App(new Client(mock));
+    await app.start();
+    expect(app.store.get().connection.state).toBe("up");
+  });
+
   it("keeps the shelf but forgets the sessions when the daemon goes", async () => {
     const { mock, state } = await started({ scene: "live" });
     expect(state().sessions).toHaveLength(1);

@@ -23,10 +23,10 @@ use unlockd_types::{Account, Game, ServerState, Session, Settings};
 
 use self::requests::LoginParams;
 use crate::error::{ApiError, ApiResult, Code};
-use crate::library::{Library, StoredGame};
+use crate::library::{Library, PortKey, StoredGame};
 use crate::overlay::{self, Overlay};
 use crate::paths::{Paths, private_dir};
-use crate::process::{contain, lock, spawn_thread, spawn_vital};
+use crate::process::{contain, lock, session_group, spawn_thread, spawn_vital};
 use crate::server::{Conn, Handler, Hub, bind, serve};
 use crate::watch::Watcher;
 use crate::{VERSION, autostart, log, store};
@@ -68,6 +68,8 @@ struct State {
     sessions: BTreeMap<String, LiveSession>,
     /// When a game last had a session, to avoid timing it twice.
     last_session: HashMap<String, Instant>,
+    /// Games started from here, by the process group they run in.
+    launched: HashMap<u32, String>,
     last_unlock: Option<Instant>,
     /// Games of closed sessions: an unlock may be confirmed after the port has gone.
     ended: HashMap<String, String>,
@@ -88,6 +90,15 @@ impl State {
 
     fn stored(&self, id: &str) -> ApiResult<&StoredGame> {
         self.library.get(id).ok_or_else(no_such_game)
+    }
+
+    /// A port that was started from a game belongs to it, whatever it calls itself.
+    fn match_port(&self, session_id: &str, port: &PortKey) -> Option<&StoredGame> {
+        session_group(session_id)
+            .and_then(|group| self.launched.get(&group))
+            .and_then(|id| self.library.get(id))
+            .filter(|g| g.accepts(port))
+            .or_else(|| self.library.match_port(port))
     }
 
     fn games(&self) -> Vec<Game> {
@@ -158,6 +169,7 @@ pub fn run() -> io::Result<()> {
         server: ServerState::Unknown,
         sessions: BTreeMap::new(),
         last_session: HashMap::new(),
+        launched: HashMap::new(),
         last_unlock: None,
         ended: HashMap::new(),
         settings,
