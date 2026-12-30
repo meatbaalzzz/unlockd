@@ -64,14 +64,14 @@
   outline-offset: 2px;
 }
 
-.card__button:focus-visible .cover {
+:root:not([data-input="pointer"]) .card__button:focus-visible .cover {
   outline: 3px solid var(--signal);
   outline-offset: 2px;
 }
 
 /* The frame hangs over the cover, and the ring goes around it. */
 .card__button:hover [data-complete] > .cover,
-.card__button:focus-visible [data-complete] > .cover {
+:root:not([data-input="pointer"]) .card__button:focus-visible [data-complete] > .cover {
   outline: 0;
 }
 
@@ -80,7 +80,7 @@
   outline-offset: 8px;
 }
 
-.card__button:focus-visible [data-complete] {
+:root:not([data-input="pointer"]) .card__button:focus-visible [data-complete] {
   outline: 3px solid var(--signal);
   outline-offset: 8px;
 }

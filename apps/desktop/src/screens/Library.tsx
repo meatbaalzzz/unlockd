@@ -153,6 +153,8 @@ const GameCard = memo(function GameCard({ game, known, first, onOpen }: {
 }) {
   const { t } = useI18n();
   const cover = useRef<HTMLButtonElement>(null);
+  // Not asked for here: each set of the shelf is read sooner or later, for its progress.
+  const boxart = useAppState((s) => (game.ra ? s.pictures[game.ra.game_id]?.boxart_url : null) ?? null);
   const need = needOf(game, game.ra && known ? { [game.ra.game_id]: known } : {});
   const complete = known !== undefined && known.total > 0 && known.unlocked === known.total;
   // Numbers that arrive while you look grow too. Those you already knew stay as they were.
@@ -166,7 +168,7 @@ const GameCard = memo(function GameCard({ game, known, first, onOpen }: {
         data-opens={`shelf:${game.id}`}
         onClick={() => onOpen(game, cover.current?.querySelector(".cover") ?? null)}
       >
-        <CompletedFrame complete={complete}><Cover name={game.name} src={game.art.capsule} spot={`shelf:${game.id}`} /></CompletedFrame>
+        <CompletedFrame complete={complete}><Cover name={game.name} src={game.art.capsule} boxart={boxart} spot={`shelf:${game.id}`} /></CompletedFrame>
         <span className="card__name">{game.name}</span>
         {need.kind === "progress" ? (
           <span className="card__progress" data-full={need.progress.unlocked === need.progress.total ? "" : undefined}>

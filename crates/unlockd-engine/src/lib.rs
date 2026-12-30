@@ -333,6 +333,8 @@ impl Engine {
         }
         Ok(AchievementSet {
             ra,
+            boxart_url: None,
+            screenshot_url: None,
             achievements,
             total_points,
             earned_points,

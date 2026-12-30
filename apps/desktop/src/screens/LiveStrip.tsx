@@ -5,6 +5,7 @@ import type { Game, Session } from "../client/types";
 import { BadgeButton, useOpenBadge } from "../components/BadgeButton";
 import { useI18n } from "../i18n";
 import { useAppState } from "../state/context";
+import { usePictures } from "../state/pictures";
 
 function useMinutes(since: number): number {
   const [now, setNow] = useState(Date.now);
@@ -35,14 +36,15 @@ export function LiveStrip({ session, onOpen, onAccount }: {
   const left = locked.slice(0, 12);
   const ra = session.ra ?? game?.ra ?? null;
   const openBadge = useOpenBadge(ra ? [...(last ? [last] : []), ...left].map((achievement) => ({ achievement, ra })) : []);
+  const pictures = usePictures(session.ra?.game_id, game?.art);
   const label = `live-${session.id}`;
 
   return (
     <section className="live" aria-labelledby={label}>
-      <Hero className="live__hero" name={name} src={game?.art.hero ?? null} />
+      <Hero className="live__hero" name={name} src={game?.art.hero ?? null} screenshot={pictures.screenshot_url} />
       <div className="live__cover" ref={cover}>
         <CompletedFrame complete={total > 0 && session.unlocked === total}>
-          <Cover name={name} src={game?.art.capsule ?? null} spot={`live:${session.id}`} />
+          <Cover name={name} src={game?.art.capsule ?? null} boxart={pictures.boxart_url} spot={`live:${session.id}`} />
         </CompletedFrame>
       </div>
       <div className="live__body">

@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Client, type Transport } from "./client/client";
 import { tauri, tauriTransport } from "./client/tauri";
+import { watchPointer } from "./pointer";
 import type { Route } from "./routes";
 import { Shell } from "./Shell";
 import { App } from "./state/app";
@@ -20,6 +21,7 @@ async function connect(): Promise<{ transport: Transport; start?: Route }> {
 }
 
 const { transport, ...rest } = await connect();
+watchPointer();
 const app = new App(new Client(transport), localStorage);
 createRoot(document.getElementById("root")!).render(
   <StrictMode><AppProvider value={app}><Shell {...rest} /></AppProvider></StrictMode>,

@@ -137,6 +137,9 @@ pub struct Achievement {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AchievementSet {
     pub ra: RaGame,
+    /// The front of its box, in whatever shape it was sold.
+    pub boxart_url: Option<String>,
+    pub screenshot_url: Option<String>,
     pub achievements: Vec<Achievement>,
     pub total_points: u32,
     pub earned_points: u32,

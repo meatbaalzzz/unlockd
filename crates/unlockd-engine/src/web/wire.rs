@@ -305,6 +305,8 @@ wire! {
         id: u32 = "id",
         title: String = "title",
         icon: String = "imageicon",
+        boxart: String = "imageboxart",
+        screenshot: String = "imageingame",
         players: u32 = "numdistinctplayers",
         median_beat: u32 = "mediantimetobeat",
         median_complete: u32 = "mediantimetocomplete",

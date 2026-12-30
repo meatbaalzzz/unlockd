@@ -46,6 +46,30 @@
   image-rendering: pixelated;
 }
 
+/* A photograph waits, unseen, until it is whole. */
+.cover__box:not([data-fit]),
+.hero__shot:not([data-shown]) {
+  opacity: 0;
+}
+
+.cover > .cover__box[data-fit="contain"] {
+  object-fit: contain;
+}
+
+/* Larger than the cover, so that the blur has no edges. */
+.cover > .cover__blur {
+  inset: -15%;
+  width: 130%;
+  height: 130%;
+  max-width: none;
+  filter: blur(10px) brightness(0.55);
+}
+
+/* Games of these consoles are a few hundred pixels wide. */
+.hero > .hero__shot {
+  image-rendering: pixelated;
+}
+
 /* The spine label of a game that has no box. */
 .cover__name {
   position: absolute;

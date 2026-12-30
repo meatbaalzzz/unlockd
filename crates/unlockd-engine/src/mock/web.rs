@@ -285,7 +285,10 @@ impl State {
         }
         json!({
             "ID": g.id, "Title": g.title, "ConsoleID": g.console_id, "ConsoleName": console(g),
-            "ImageIcon": icon(g), "NumDistinctPlayers": g.players, "NumAchievements": rows.len(),
+            "ImageIcon": icon(g), "ImageBoxArt": format!("/Images/box{}.png", g.id),
+            // The one for games without any.
+            "ImageIngame": if g.achievements.is_empty() { "/Images/000002.png".into() } else { format!("/Images/play{}.png", g.id) },
+            "NumDistinctPlayers": g.players, "NumAchievements": rows.len(),
             "NumAwardedToUser": self.unlocks_of(g.id).count(),
             "RichPresencePatch": "Display:\nScore @Number(0xH0012)",
             // PHP's empty array.

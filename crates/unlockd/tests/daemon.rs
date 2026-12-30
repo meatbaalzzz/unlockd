@@ -1294,6 +1294,8 @@ fn games_and_achievements_are_shown_without_their_logic() {
 
     let set = c.ok("ra.set", json!({"game_id": 9002}));
     assert_eq!(set["ra"]["icon_url"], format!("{url}/Images/9002.png"));
+    assert_eq!(set["boxart_url"], format!("{url}/Images/box9002.png"));
+    assert_eq!(set["screenshot_url"], format!("{url}/Images/play9002.png"));
     assert_eq!(
         (&set["unlocked"], &set["players"]),
         (&json!(15), &json!(18_420))
@@ -1317,6 +1319,7 @@ fn games_and_achievements_are_shown_without_their_logic() {
     said.push(set);
     let empty = c.ok("ra.set", json!({"game_id": 9012}));
     assert_eq!(empty["achievements"], json!([]));
+    assert_eq!(empty["screenshot_url"], Value::Null, "a stand-in is none");
     assert_eq!(c.error("ra.set", json!({"game_id": 4})), "not_found");
     assert_eq!(c.error("ra.set", json!({})), "bad_request");
 
@@ -1862,6 +1865,7 @@ fn the_web_api_adds_to_the_achievements_of_a_game() {
     assert_eq!(plain["achievements"][1]["unlocked"], true);
     assert_eq!(plain["achievements"][1]["unlocked_at"], Value::Null);
     assert_eq!(plain["median_beat"], Value::Null);
+    assert_eq!(plain["boxart_url"], Value::Null);
     assert!(
         !w.server
             .requests()
@@ -1875,6 +1879,8 @@ fn the_web_api_adds_to_the_achievements_of_a_game() {
         rich["achievements"][1]["unlocked_at"],
         1_720_000_000_000_i64
     );
+    let boxart = rich["boxart_url"].as_str().unwrap();
+    assert!(boxart.contains("/Images/box"), "{boxart}");
     // 72.5 % of 2000.
     assert_eq!(rich["achievements"][1]["unlocks"], 1450);
     assert_eq!(rich["achievements"][0]["unlocked_at"], Value::Null);

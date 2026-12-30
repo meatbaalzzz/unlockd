@@ -144,7 +144,7 @@
 
 /* Outside its frame. */
 .wall__badge:focus-visible {
-  outline: 3px solid var(--signal);
+  outline: 3px solid var(--ring, var(--signal));
   outline-offset: 8px;
 }
 
@@ -215,7 +215,7 @@
 }
 
 .rows h3 > button:focus-visible::after {
-  outline: 2px solid var(--signal);
+  outline: 2px solid var(--ring, var(--signal));
   outline-offset: -2px;
 }
 

@@ -10,7 +10,7 @@ import { useLive } from "../state/live";
 const AFTER = 1300;
 
 /** The celebration of a set, once, when its last achievement unlocks in front of you. */
-export function Completion({ name, cover, set }: { name: string; cover: string | null; set: AchievementSet }) {
+export function Completion({ name, cover, boxart, set }: { name: string; cover: string | null; boxart: string | null; set: AchievementSet }) {
   const { t } = useI18n();
   const live = useLive();
   // Where it plays, chosen once: moving it would start it again.
@@ -27,7 +27,7 @@ export function Completion({ name, cover, set }: { name: string; cover: string |
   return createPortal(
     <CompletionCelebration
       viewport
-      art={<Cover name={name} src={cover} />}
+      art={<Cover name={name} src={cover} boxart={boxart} />}
       title={t("game.completed")}
       detail={name}
       count={total}

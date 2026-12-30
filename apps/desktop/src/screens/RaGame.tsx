@@ -17,7 +17,7 @@ export function RaGame({ gameId, title }: { gameId: number; title: string }) {
   useEffect(() => void loadRaSet(gameId), [loadRaSet, gameId, round]);
   return (
     <article className="game">
-      <GameHead name={title} art={null} set={loaded?.value ?? null} waiting={loaded?.state !== "error"} facts={[played?.console.name]}>
+      <GameHead name={title} gameId={gameId} art={null} set={loaded?.value ?? null} waiting={loaded?.state !== "error"} facts={[played?.console.name]}>
         <div className="game__actions"><External href={LINKS.game(gameId)}>{t("game.onRa")}</External></div>
       </GameHead>
       <div className="game__body" data-glide="">

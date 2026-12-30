@@ -32,6 +32,8 @@ const PAGE_UNLOCKS: usize = 60;
 const PAGE_GAMES: usize = 8;
 const PAGE_REQUESTS: usize = 8;
 
+const NO_PICTURE: &str = "/000002.png";
+
 const COMMENTS: u32 = 20;
 const COMMENT_LENGTH: usize = 2000;
 const RECENT: usize = 12;
@@ -95,6 +97,13 @@ impl Web {
         }
     }
 
+    /// A picture of a game, or `None` for the one RetroAchievements shows when it has none.
+    fn shot(&self, path: &str) -> Option<String> {
+        some(path)
+            .filter(|path| !path.ends_with(NO_PICTURE))
+            .map(|path| self.picture(&path))
+    }
+
     /// The first is for whoever has it.
     fn badges(&self, name: &str) -> (String, String) {
         // What RetroAchievements itself shows when there is none.
@@ -138,6 +147,8 @@ impl Web {
         let earned = || achievements.iter().filter(|a| a.unlocked);
         AchievementSet {
             ra: self.game(info.id, &info.title, &info.icon),
+            boxart_url: self.shot(&info.boxart),
+            screenshot_url: self.shot(&info.screenshot),
             total_points: achievements.iter().map(|a| a.points).sum(),
             earned_points: earned().map(|a| a.points).sum(),
             unlocked: earned().count() as u32,
