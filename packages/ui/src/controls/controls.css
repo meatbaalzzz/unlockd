@@ -25,7 +25,17 @@
     text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
-    transition: background-color var(--time-fast) linear, border-color var(--time-fast) linear;
+    transition: background-color var(--time-fast) linear, border-color var(--time-fast) linear, scale 180ms var(--ease-out);
+  }
+
+  /* Down at once, up softly. */
+  .u-button:active:not(:disabled, [aria-busy="true"]) {
+    scale: var(--press-scale);
+    transition-duration: var(--time-fast), var(--time-fast), var(--time-press);
+  }
+
+  .u-button--icon:active:not(:disabled) {
+    scale: calc(1 - (1 - var(--press-scale)) * 2);
   }
 
   .u-button:hover {
@@ -258,7 +268,15 @@
     block-size: 16px;
     border-radius: 3px;
     background: var(--muted);
-    transition: translate var(--time-fast) var(--ease-out), background-color var(--time-fast) linear;
+  }
+
+  .u-switch__track > span {
+    transition: translate var(--time-base) var(--ease-out), scale 180ms var(--ease-out), background-color var(--time-fast) linear;
+  }
+
+  .u-switch:active:not(:has(:disabled)) .u-switch__track > span {
+    scale: calc(1 - (1 - var(--press-scale)) * 4);
+    transition-duration: var(--time-base), var(--time-press), var(--time-fast);
   }
 
   .u-switch__input:checked + .u-switch__track {
@@ -348,6 +366,7 @@
 
   /* Segmented control ------------------------------------------------------- */
   .u-segments {
+    position: relative;
     display: inline-flex;
     gap: 2px;
     max-inline-size: 100%;
@@ -374,7 +393,23 @@
     cursor: inherit;
   }
 
+  .u-segments__indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    border-radius: 5px;
+    background: var(--raised);
+    box-shadow: inset 0 0 0 1px var(--edge);
+    transform-origin: 0 0;
+  }
+
+  .u-segments[data-measured] > .u-segments__indicator {
+    visibility: visible;
+  }
+
   .u-segments__face {
+    transition: color var(--time-fast) linear, scale 180ms var(--ease-out);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -398,9 +433,17 @@
     color: var(--text);
   }
 
+  .u-segments__item:active > input:enabled + .u-segments__face {
+    scale: var(--press-scale);
+    transition-duration: var(--time-fast), var(--time-press);
+  }
+
   .u-segments__item > input:checked + .u-segments__face {
-    background: var(--raised);
     color: var(--text);
+  }
+
+  .u-segments:not([data-measured]) .u-segments__item > input:checked + .u-segments__face {
+    background: var(--raised);
     box-shadow: inset 0 0 0 1px var(--edge);
   }
 
@@ -425,12 +468,105 @@
   .u-progress > span {
     display: block;
     block-size: 100%;
-    inline-size: calc(var(--share) * 100%);
     background: var(--text);
+    transform: scaleX(var(--share));
+    transform-origin: 0 50%;
+    transition: transform calc(var(--time-slip) * 2) var(--ease-out);
+  }
+
+  @starting-style {
+    .u-progress[data-grow] > span {
+      transform: scaleX(0);
+    }
   }
 
   .u-progress[data-full] > span {
     background: var(--gold);
+  }
+
+  /* Tabs -------------------------------------------------------------------- */
+  .u-tabs__list {
+    position: relative;
+    display: flex;
+    gap: 24px;
+    border-block-end: 1px solid var(--line);
+  }
+
+  .u-tabs__tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    block-size: var(--control-md);
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: none;
+    color: var(--muted);
+    font-size: var(--text-14);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--time-fast) linear, scale 180ms var(--ease-out);
+  }
+
+  .u-tabs__tab:is(:hover, [data-current]) {
+    color: var(--text);
+  }
+
+  .u-tabs__tab:active {
+    scale: var(--press-scale);
+    transition-duration: var(--time-fast), var(--time-press);
+  }
+
+  .u-tabs__count {
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .u-tabs__indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    border-block-end: 2px solid var(--text);
+    transform-origin: 0 0;
+    pointer-events: none;
+    /* Over the hairline of the list. */
+    margin-block-start: 1px;
+  }
+
+  .u-tabs__list[data-measured] > .u-tabs__indicator {
+    visibility: visible;
+  }
+
+  .u-tabs__list:not([data-measured]) > [data-current] {
+    box-shadow: 0 2px 0 var(--text);
+  }
+
+  .u-tabs__panel {
+    padding-block-start: 16px;
+  }
+
+  /* Tooltip ----------------------------------------------------------------- */
+  .u-tooltip {
+    position: fixed;
+    inset: auto;
+    z-index: 1001;
+    inline-size: max-content;
+    max-inline-size: 260px;
+    margin: 0;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: var(--radius-button);
+    /* The other appearance's tone, so it never blends with a panel. */
+    background: var(--text);
+    color: var(--bg);
+    font-size: var(--text-12);
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    pointer-events: none;
   }
 
   /* Dialog ------------------------------------------------------------------ */
@@ -529,12 +665,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .u-button,
-    .u-switch__track,
-    .u-switch__track > span {
-      transition-duration: 0ms;
-    }
-
     .u-button[aria-busy="true"] .u-button__label {
       animation: none;
       -webkit-text-fill-color: currentColor;

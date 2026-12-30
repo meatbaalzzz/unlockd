@@ -1,4 +1,6 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, MouseEvent, ReactNode, Ref } from "react";
+import type { Side } from "../motion/gestures";
+import { Tooltip } from "./Tooltip";
 import "./controls.css";
 
 export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
@@ -56,12 +58,15 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   icon: ReactNode;
   variant?: ButtonVariant;
   size?: ControlSize;
+  /** Where its tooltip goes. */
+  side?: Side;
 }
 
-export function IconButton({ label, icon, variant = "quiet", size = "md", className, type = "button", ...rest }: IconButtonProps) {
-  return (
+export function IconButton({
+  label, icon, variant = "quiet", size = "md", side = "top", className, type = "button", ...rest
+}: IconButtonProps) {
+  const button = (
     <button
-      title={label}
       {...rest}
       type={type}
       aria-label={label}
@@ -72,4 +77,6 @@ export function IconButton({ label, icon, variant = "quiet", size = "md", classN
       {icon}
     </button>
   );
+  // A title of its own means it already says something else.
+  return rest.title === undefined ? <Tooltip label={label} side={side} naming>{button}</Tooltip> : button;
 }
