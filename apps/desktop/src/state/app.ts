@@ -54,6 +54,8 @@ export interface AppState extends WebState {
   settings: Settings | null;
   /** Language and colours of the last run, so that opening does not flash another look. */
   look: Pick<Settings, "language" | "appearance">;
+  /** Whether you left the rail folded. Kept between runs. */
+  folded: boolean;
   /** By game id. */
   sets: Readonly<Record<string, Loaded<AchievementSet>>>;
   /** By RetroAchievements game id. Kept between runs. */
@@ -68,6 +70,7 @@ export type Memory = Pick<Storage, "getItem" | "setItem">;
 
 const PROGRESS_KEY = "unlockd.progress";
 const LOOK_KEY = "unlockd.look";
+const RAIL_KEY = "unlockd.rail";
 const DAY = 86_400_000;
 /** How long an answer of the web API is good without asking again. */
 const KEEP = 5 * 60_000;
@@ -128,6 +131,7 @@ export class App {
       connection: { state: "starting" }, ready: false, failed: null, version: "", account: null, server: "unknown",
       warnings: [], sessions: [], games: null, settings: null, sets: {}, progress: this.#read(PROGRESS_KEY) as Record<number, Progress>, autostart: null,
       ...NOTHING_YET, lastUnlock: null, look: { language: "system", appearance: "graphite", ...this.#read(LOOK_KEY) },
+      folded: (this.#read(RAIL_KEY) as { folded?: unknown }).folded === true,
     });
   }
 
@@ -271,6 +275,12 @@ export class App {
       this.onSettingsError?.(ApiError.from(thrown));
     }
     if (this.#unsent) await this.flush();
+  };
+
+  fold = (folded: boolean): void => {
+    if (folded === this.store.get().folded) return;
+    this.store.set({ folded });
+    this.#write(RAIL_KEY, { folded });
   };
 
   onSettingsError: ((error: ApiError) => void) | null = null;

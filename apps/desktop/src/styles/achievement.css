@@ -1,0 +1,134 @@
+/* The set ------------------------------------------------------------------- */
+.set {
+  display: grid;
+  gap: 16px;
+}
+
+.set__tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.set__none {
+  padding: 24px 0;
+}
+
+.wall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 224px;
+  gap: 32px;
+  align-items: start;
+}
+
+.wall--ghost {
+  grid-template-columns: 1fr;
+}
+
+.wall__badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 64px);
+  gap: 8px;
+}
+
+.wall__badge {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-badge);
+  cursor: pointer;
+}
+
+.wall__badge[aria-selected="true"] {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.wall__badge:focus-visible {
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
+}
+
+.wall--ghost .wall__badges > span {
+  height: 64px;
+  border-radius: var(--radius-badge);
+  background: var(--raised);
+}
+
+.wall__detail {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 8px;
+  min-height: 300px;
+  align-content: start;
+}
+
+.wall__detail h3,
+.rows h3 {
+  font-stretch: 100%;
+  letter-spacing: 0;
+  font-size: var(--text-16);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.wall__detail h3 {
+  margin-top: 8px;
+}
+
+.wall__detail p,
+.rows p {
+  font-size: var(--text-14);
+  line-height: 1.45;
+}
+
+.wall__points .u-count,
+.rows__points .u-count {
+  color: var(--gold-text);
+  font-size: var(--text-20);
+}
+
+.wall__detail .facts {
+  display: grid;
+  gap: 2px;
+}
+
+.wall__detail .facts > li::after {
+  display: none;
+}
+
+.rows {
+  display: grid;
+}
+
+.rows__row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.rows__text {
+  display: grid;
+  gap: 2px;
+}
+
+.rows__row[data-locked] :is(h3, .rows__text > p, .rows__points .u-count) {
+  color: var(--muted);
+}
+
+.rows .facts {
+  font-size: var(--text-12);
+}
+
+.rows__points {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.rows__points > span:last-child {
+  color: var(--muted);
+}

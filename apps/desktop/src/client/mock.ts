@@ -1,4 +1,5 @@
 import { BADGES, toDataUri, type BadgeData } from "@unlockd/ui";
+import type { Route, Section } from "../routes";
 import { ApiError, type Listener, type Transport } from "./client";
 import { PLAYERS, REMARKS } from "./mock-data";
 import type {
@@ -10,6 +11,8 @@ import type {
 /**
  * An invented daemon for the browser and the tests. Every game, player and number in it is
  * made up. `http://localhost:5318/?scene=live&lang=es&look=bone`
+ * and, to start somewhere else, `&page=game&id=lantern-of-ossel`, `&page=ra&title=Glass+Pilot`,
+ * `&page=profile` or `&page=settings&section=language`.
  */
 
 const HOUR = 3600;
@@ -547,4 +550,17 @@ export function mockFromUrl(search: string): MockTransport {
     settings: { overlay: { theme: (query.get("theme") ?? "unlockd") as Settings["overlay"]["theme"] } },
     delay: Number(query.get("delay") ?? 120),
   });
+}
+
+export function startFromUrl(search: string): Route {
+  const query = new URLSearchParams(search);
+  const title = query.get("title") ?? "Pocket Cartographer";
+  switch (query.get("page")) {
+    case "game": return { page: "game", id: query.get("id") ?? "lantern-of-ossel" };
+    case "ra": return { page: "ra", game_id: raId(title), title };
+    case "profile": return { page: "profile" };
+    case "integrations": return { page: "integrations" };
+    case "settings": return { page: "settings", section: (query.get("section") ?? "account") as Section };
+    default: return { page: "library" };
+  }
 }

@@ -34,9 +34,9 @@ export function LiveStrip({ session, onOpen, onAccount }: {
   const label = `live-${session.id}`;
 
   return (
-    <section className="live" aria-labelledby={label}>
+    <section className="live" aria-labelledby={label} data-glide="">
       <Hero className="live__hero" name={name} src={game?.art.hero ?? null} />
-      <div className="live__cover" ref={cover}><Cover name={name} src={game?.art.capsule ?? null} /></div>
+      <div className="live__cover" ref={cover}><Cover name={name} src={game?.art.capsule ?? null} spot={`live:${session.id}`} /></div>
       <div className="live__body">
         <p className="live__state">
           <Led state={active ? "live" : "standby"} />
@@ -75,7 +75,7 @@ export function LiveStrip({ session, onOpen, onAccount }: {
         <div className="live__foot">
           {state === "not_logged_in" ? <Button variant="primary" size="sm" onClick={onAccount}>{t("library.connect")}</Button> : null}
           {game && active ? (
-            <Button size="sm" onClick={() => onOpen(game, cover.current?.querySelector(".cover") ?? null)}>{t("live.open")}</Button>
+            <Button size="sm" data-opens={`live:${session.id}`} onClick={() => onOpen(game, cover.current?.querySelector(".cover") ?? null)}>{t("live.open")}</Button>
           ) : null}
           {session.frames > 0 ? (
             <p className="live__frames">

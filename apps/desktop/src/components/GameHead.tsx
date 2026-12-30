@@ -1,0 +1,66 @@
+import { Icon, Progress } from "@unlockd/ui";
+import type { ReactNode } from "react";
+import { Cover, Hero } from "../art/Cover";
+import type { AchievementSet, Art } from "../client/types";
+import { useI18n } from "../i18n";
+import { useNav } from "../nav";
+import { placeOf } from "../routes";
+import { useAppState } from "../state/context";
+import { useStore } from "../state/store";
+
+/** The top of a game's page: its picture, its cover, how far you are. The same for games that are not on the shelf. */
+export function GameHead({ name, art, facts, set, children }: {
+  name: string;
+  art: Art | null;
+  facts: readonly (string | null | undefined)[];
+  set: AchievementSet | null;
+  /** What can be done with it. */
+  children?: ReactNode;
+}) {
+  const { t } = useI18n();
+  const total = set?.achievements.length ?? 0;
+  const known = facts.filter(Boolean);
+  return (
+    <header className="game__top">
+      <Hero className="game__hero" name={name} src={art?.hero ?? null} />
+      <Back />
+      <div className="game__head" data-glide="">
+        <div className="game__cover"><Cover name={name} src={art?.capsule ?? null} spot="page" /></div>
+        <div className="game__intro">
+          <h1 tabIndex={-1}>{name}</h1>
+          {known.length > 0 ? <ul className="facts">{known.map((fact) => <li key={fact}>{fact}</li>)}</ul> : null}
+          {set && total > 0 ? (
+            <div className="game__score">
+              <span className="game__fraction u-count" aria-hidden="true">{set.unlocked}/{total}</span>
+              <div className="game__meter">
+                <Progress label={t("game.achievements")} value={set.unlocked} max={total} valueText={t("need.progress", { unlocked: set.unlocked, total })} mastery />
+                <p>
+                  {t("game.earned", { earned: set.earned_points, total: set.total_points })}
+                  {set.unlocked === total ? <strong className="gold">{t("game.completed")}</strong> : null}
+                </p>
+              </div>
+            </div>
+          ) : null}
+          {children}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** Says where it leads: the page you came from. */
+function Back() {
+  const { t } = useI18n();
+  const nav = useNav();
+  const before = useStore(nav.history.store, (s) => s.entries.at(-2)?.route ?? null);
+  const game = useAppState((s) => (before?.page === "game" ? s.games?.find((g) => g.id === before.id)?.name : undefined));
+  if (!before) return null;
+  const place = placeOf(before);
+  const name = place ? t(`nav.${place}`) : before.page === "ra" ? before.title : game ?? t("common.back");
+  return (
+    <button type="button" className="game__back" data-glide="" aria-label={t("nav.back", { page: name })} onClick={nav.back}>
+      <Icon name="chevron-left" size={16} />
+      {name}
+    </button>
+  );
+}

@@ -1,11 +1,18 @@
+import { achievement } from "./achievement/en";
+import { profile } from "./profile/en";
+
 /** `{name}` is replaced. A pair is chosen by `{n}`. Spanish must have the same keys. */
 export const en = {
   "nav.label": "Main",
   "nav.library": "Library",
+  "nav.profile": "Profile",
   "nav.integrations": "Integrations",
   "nav.settings": "Settings",
   "nav.connect": "Connect your account",
   "nav.account": "Account: {name}",
+  "nav.back": "Back to {page}",
+  "nav.fold": "Fold the menu",
+  "nav.unfold": "Unfold the menu",
   "points": ["{n} point", "{n} points"],
   "points.unit": ["point", "points"],
 
@@ -23,6 +30,7 @@ export const en = {
   "common.retry": "Try again",
   "common.browse": "Browse",
   "common.change": "Change",
+  "common.cancel": "Cancel",
   "common.copied": "Copied",
   "common.optional": "Optional",
   "common.loading": "Loading",
@@ -149,13 +157,9 @@ export const en = {
   "game.unlink.quiver": "It came from Quiver. If syncing is on, it will not come back by itself; you can import it again from Integrations.",
   "game.unlink.keep": "Keep it",
 
-  "achievement.locked": "Locked",
-  "achievement.unlocked": "Unlocked",
-  "achievement.unlockedOn": "Unlocked on {date}",
-  "achievement.rarity": "{n}% of players have it",
-  "achievement.progression": "Progression",
-  "achievement.win": "Win condition",
-  "achievement.missable": "Missable",
+  ...achievement,
+
+  ...profile,
 
   "support.waiting.title": "This port doesn’t share its memory yet",
   "support.waiting.body.set": "RetroAchievements has a set for this game, but Unlockd can only read it if the port’s developer adds a small piece of code. Until then, nothing will unlock here.",
@@ -230,6 +234,20 @@ export const en = {
   "account.password.missing": "Write your password.",
   "account.login": "Connect",
   "account.create": "Create an account",
+
+  "webkey.title": "Web API key",
+  "webkey.label": "Your key",
+  "webkey.body": "It lets Unlockd show your profile, the achievements hardly anybody has, who unlocked each one and what people say about it. Without it you unlock achievements all the same.",
+  "webkey.where": "Copy it from your settings on retroachievements.org, in the section called Keys, and paste it here.",
+  "webkey.open": "Open your settings there",
+  "webkey.note": "It stays on this computer and is only sent to RetroAchievements.",
+  "webkey.missing": "Paste your key first.",
+  "webkey.rejected": "RetroAchievements did not accept that key. Copy it again and check that nothing is missing.",
+  "webkey.show": "Show the key",
+  "webkey.hide": "Hide the key",
+  "webkey.save": "Check and save",
+  "webkey.stored": "Saved. Unlockd reads your profile and the details of each achievement with it.",
+  "webkey.remove": "Remove",
 
   "appearance.title": "Appearance",
   "appearance.system": "Same as the system",

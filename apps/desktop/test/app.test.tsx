@@ -1,31 +1,6 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Client } from "../src/client/client";
-import { MockTransport, type MockOptions } from "../src/client/mock";
-import { Shell } from "../src/Shell";
-import { App } from "../src/state/app";
-import { AppProvider } from "../src/state/context";
-
-async function open(options: MockOptions = {}) {
-  const mock = new MockTransport({ lang: "en", ...options });
-  const app = new App(new Client(mock));
-  const user = userEvent.setup();
-  render(<AppProvider value={app}><Shell /></AppProvider>);
-  await act(() => app.start());
-  const asked = (method: string) => mock.calls.filter((c) => c.method === method).map((c) => c.params);
-  return { mock, app, user, asked };
-}
-
-const button = (name: string | RegExp) => screen.findByRole("button", { name });
-const card = (name: string) => button(new RegExp(`^${name}`));
-
-async function openGame(name: string, options?: MockOptions) {
-  const opened = await open(options);
-  await opened.user.click(await card(name));
-  const dialog = await screen.findByRole("dialog", { name });
-  return { ...opened, dialog: within(dialog) };
-}
+import { button, card, open, openGame } from "./open";
 
 describe("the first run", () => {
   it("goes from the account to the library", async () => {
@@ -151,8 +126,8 @@ describe("the library", () => {
 
 describe("a game", () => {
   it("shows its set, walks it with the keyboard and filters it", async () => {
-    const { user, dialog } = await openGame("Lantern of Ossel");
-    const options = await dialog.findAllByRole("option");
+    const { user, page } = await openGame("Lantern of Ossel");
+    const options = await page.findAllByRole("option");
     expect(options).toHaveLength(29);
     act(() => options[0]!.focus());
     await user.keyboard("{ArrowRight}{ArrowRight}");
@@ -161,27 +136,27 @@ describe("a game", () => {
     expect(options.filter((o) => o.tabIndex === 0)).toHaveLength(1);
     await user.keyboard("{End}");
     expect(document.activeElement).toBe(options[28]);
-    await user.click(dialog.getByRole("radio", { name: "Unlocked 17" }));
-    expect(dialog.getAllByRole("option")).toHaveLength(17);
-    await user.click(dialog.getByRole("radio", { name: "List" }));
-    expect(dialog.queryByRole("listbox")).toBeNull();
-    expect(dialog.getAllByRole("heading", { level: 4 })).toHaveLength(17);
-    await user.click(dialog.getByRole("radio", { name: "Grid" }));
+    await user.click(page.getByRole("radio", { name: "Unlocked 17" }));
+    expect(page.getAllByRole("option")).toHaveLength(17);
+    await user.click(page.getByRole("radio", { name: "List" }));
+    expect(page.queryByRole("listbox")).toBeNull();
+    expect(page.getAllByRole("heading", { level: 3 })).toHaveLength(17);
+    await user.click(page.getByRole("radio", { name: "Grid" }));
   });
 
   it("opens its page outside and starts the game", async () => {
-    const { user, dialog, mock, asked } = await openGame("Lantern of Ossel");
-    await user.click(dialog.getByRole("link", { name: /Open on RetroAchievements/ }));
+    const { user, page, mock, asked } = await openGame("Lantern of Ossel");
+    await user.click(page.getByRole("link", { name: /Open on RetroAchievements/ }));
     expect(mock.opened).toHaveLength(1);
     expect(mock.opened[0]).toMatch(/^https:\/\/retroachievements\.org\/game\/\d+$/);
-    await user.click(dialog.getByRole("button", { name: "Play" }));
+    await user.click(page.getByRole("button", { name: "Play" }));
     expect(asked("library.launch")).toEqual([{ id: "lantern-of-ossel" }]);
   });
 
   it("keeps the button that unlinks at the very end, and asks first", async () => {
-    const { user, dialog, mock, asked } = await openGame("Moth Kingdom");
-    await dialog.findAllByRole("option");
-    const buttons = dialog.getAllByRole("button");
+    const { user, page, mock, asked } = await openGame("Moth Kingdom");
+    await page.findAllByRole("option");
+    const buttons = page.getAllByRole("button");
     const unlink = buttons.filter((b) => b.textContent === "Unlink game");
     const last = buttons.filter((b) => !b.getAttribute("aria-label")).at(-1);
     expect(unlink).toEqual([last]);
@@ -193,37 +168,38 @@ describe("a game", () => {
     question = within(await screen.findByRole("dialog", { name: "Unlink Moth Kingdom?" }));
     await user.click(question.getByRole("button", { name: "Unlink game" }));
     await waitFor(() => expect(mock.games.some((g) => g.id === "moth-kingdom")).toBe(false));
-    await waitFor(() => expect(screen.queryByRole("button", { name: /^Moth Kingdom/ })).toBeNull());
+    expect(await screen.findByRole("heading", { level: 1, name: /Library/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Moth Kingdom/ })).toBeNull();
   });
 
   it("offers a request to copy when the port is not ready, and sends nothing", async () => {
-    const { user, dialog, mock } = await openGame("The Clockwork Orchard");
+    const { user, page, mock } = await openGame("The Clockwork Orchard");
     const before = mock.calls.length;
-    await user.click(dialog.getByRole("button", { name: "Copy a request for the developer" }));
-    expect(await dialog.findByText("Copied")).toBeTruthy();
+    await user.click(page.getByRole("button", { name: "Copy a request for the developer" }));
+    expect(await page.findByText("Copied")).toBeTruthy();
     expect(mock.copied[0]).toContain("the-clockwork-orchard-decomp");
     expect(mock.opened).toEqual([]);
     expect(mock.calls.slice(before).filter((c) => c.method !== "game.achievements")).toEqual([]);
   });
 
   it("links a ROM and shows the set it brings", async () => {
-    const { user, dialog, asked } = await openGame("Paper Comet");
-    expect(dialog.getByText(/Unlockd identifies a game by its ROM/)).toBeTruthy();
-    await user.click(dialog.getByRole("button", { name: "Link ROM" }));
-    expect(await dialog.findAllByRole("option")).toHaveLength(20);
+    const { user, page, asked } = await openGame("Paper Comet");
+    expect(page.getByText(/Unlockd identifies a game by its ROM/)).toBeTruthy();
+    await user.click(page.getByRole("button", { name: "Link ROM" }));
+    expect(await page.findAllByRole("option")).toHaveLength(20);
     expect(asked("library.link_rom")).toEqual([{ id: "paper-comet", path: "/home/robin/roms/new-game.sfc" }]);
   });
 
   it("asks for the console, and nothing else, when it is not known", async () => {
-    const { dialog } = await openGame("Quarry Quest");
-    expect(dialog.getByText("We don’t know which console this comes from")).toBeTruthy();
-    expect(dialog.queryByText(/Unlockd identifies a game by its ROM/)).toBeNull();
+    const { page } = await openGame("Quarry Quest");
+    expect(page.getByText("We don’t know which console this comes from")).toBeTruthy();
+    expect(page.queryByText(/Unlockd identifies a game by its ROM/)).toBeNull();
   });
 
   it("does not promise anything for consoles without sets", async () => {
-    const { dialog } = await openGame("Under a Velvet Sun");
-    expect(dialog.getByText("No achievements for this console")).toBeTruthy();
-    expect(dialog.queryByRole("heading", { name: "Achievements" })).toBeNull();
+    const { page } = await openGame("Under a Velvet Sun");
+    expect(page.getByText("No achievements for this console")).toBeTruthy();
+    expect(page.queryByRole("heading", { name: "Achievements" })).toBeNull();
   });
 });
 
@@ -247,6 +223,31 @@ describe("settings", () => {
     await user.click(await button("Account: robin"));
     await user.click(await button("Disconnect"));
     expect(await screen.findByLabelText("Username")).toBeTruthy();
+  });
+
+  it("keep a web key only if RetroAchievements accepts it, and forget it when asked", async () => {
+    const { mock, user, asked } = await open({ scene: "nokey" });
+    await user.click(await button("Account: robin"));
+    const part = within(screen.getByRole("region", { name: "Web API key" }));
+    const field = part.getByLabelText<HTMLInputElement>("Your key");
+    expect(field.type).toBe("password");
+    await user.click(part.getByRole("button", { name: "Check and save" }));
+    expect(part.getByText("Paste your key first.")).toBeTruthy();
+    expect(asked("account.set_web_key")).toEqual([]);
+    await user.click(part.getByRole("link", { name: /Open your settings there/ }));
+    expect(mock.opened).toEqual(["https://retroachievements.org/settings"]);
+
+    await user.type(field, "wrong{Enter}");
+    expect(await part.findByText(/did not accept that key/)).toBeTruthy();
+    await user.clear(field);
+    await user.type(field, "  a-good-one {Enter}");
+    expect(await part.findByText(/^Saved\./)).toBeTruthy();
+    expect(asked("account.set_web_key").at(-1)).toEqual({ key: "a-good-one" });
+    expect(document.body.innerHTML).not.toContain("a-good-one");
+
+    await user.click(part.getByRole("button", { name: "Remove" }));
+    expect(await part.findByLabelText("Your key")).toBeTruthy();
+    expect(asked("account.set_web_key").at(-1)).toEqual({ key: null });
   });
 
   it("send a real notification only when asked", async () => {

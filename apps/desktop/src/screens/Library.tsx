@@ -1,16 +1,16 @@
 import { Button, Icon, Led, Progress, SegmentedControl, TextField } from "@unlockd/ui";
-import { memo, useDeferredValue, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
 import { Cover } from "../art/Cover";
 import type { Game } from "../client/types";
 import { Notice } from "../components/Notice";
 import { useI18n } from "../i18n";
+import { useFade, useKept, useNav } from "../nav";
 import type { Progress as Known } from "../state/app";
 import { useApp, useAppState } from "../state/context";
 import { matchesFilter, needOf, searchGames, shelfOrder, type LibraryFilter } from "../state/need";
 import { LiveStrip } from "./LiveStrip";
 
 export interface LibraryProps {
-  onOpen: (game: Game, cover: Element | null) => void;
   onAdd: () => void;
   onQuiver: () => void;
   onAccount: () => void;
@@ -18,15 +18,18 @@ export interface LibraryProps {
 
 const FILTERS: readonly LibraryFilter[] = ["all", "ready", "attention"];
 
-export function Library({ onOpen, onAdd, onQuiver, onAccount }: LibraryProps) {
+export function Library({ onAdd, onQuiver, onAccount }: LibraryProps) {
   const { t, error: explain } = useI18n();
   const app = useApp();
   const { games, progress, sessions, account, server, warnings, failed, ready } = useAppState((s) => ({
     games: s.games, progress: s.progress, sessions: s.sessions, account: s.account, server: s.server, warnings: s.warnings,
     failed: s.failed, ready: s.ready,
   }));
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<LibraryFilter>("all");
+  const nav = useNav();
+  const onOpen = useCallback((game: Game, cover: Element | null) => nav.go({ page: "game", id: game.id }, cover), [nav]);
+  const [query, setQuery] = useKept("query", "");
+  const [filter, setFilter] = useKept<LibraryFilter>("filter", "all");
+  const results = useFade<HTMLDivElement>(filter);
   const search = useRef<HTMLInputElement>(null);
   const wanted = useDeferredValue(query);
   const shelf = useMemo(() => shelfOrder(games ?? []), [games]);
@@ -39,7 +42,7 @@ export function Library({ onOpen, onAdd, onQuiver, onAccount }: LibraryProps) {
     return (
       <div className="down" role="alert">
         <Led state="offline" />
-        <h1>{t("load.failed")}</h1>
+        <h1 tabIndex={-1}>{t("load.failed")}</h1>
         <p>{explain(failed)}</p>
         <Button variant="primary" onClick={() => void app.load()}>{t("common.retry")}</Button>
       </div>
@@ -53,11 +56,11 @@ export function Library({ onOpen, onAdd, onQuiver, onAccount }: LibraryProps) {
       {sessions.map((session) => <LiveStrip key={session.id} session={session} onOpen={onOpen} onAccount={onAccount} />)}
 
       <header className="library__head">
-        <h1>
+        <h1 tabIndex={-1} data-glide="">
           {t("library.title")}
           {games ? <span className="library__count u-count" aria-label={t("library.count", { n: shelf.length })}>{shelf.length}</span> : null}
         </h1>
-        <div className="library__tools">
+        <div className="library__tools" data-glide="">
           <SegmentedControl
             label={t("library.filter")}
             value={filter}
@@ -92,46 +95,52 @@ export function Library({ onOpen, onAdd, onQuiver, onAccount }: LibraryProps) {
       ) : null}
       {account && server === "offline" ? <Notice tone="attention" live><p>{t("library.offline")}</p></Notice> : null}
 
-      {!games ? (
-        <Skeleton label={t("common.loading")} />
-      ) : shown.length > 0 ? (
-        <ul className="shelf">
-          {shown.map((game) => (
-            <GameCard key={game.id} game={game} known={game.ra ? progress[game.ra.game_id] : undefined} onOpen={onOpen} />
-          ))}
-        </ul>
-      ) : (
-        <div className="blank" role="status">
-          <h2>{t("library.none.title")}</h2>
-          <p>{wanted.trim() ? t("library.none.search", { query: wanted.trim() }) : filter === "all" ? "" : t(`library.none.${filter}`)}</p>
-          <Button
-            onClick={() => {
-              setQuery("");
-              setFilter("all");
-              search.current?.focus();
-            }}
-          >
-            {t("library.none.clear")}
-          </Button>
-        </div>
-      )}
+      <div ref={results}>
+        {!games ? (
+          <Skeleton label={t("common.loading")} />
+        ) : shown.length > 0 ? (
+          <ul className="shelf">
+            {shown.map((game) => (
+              <GameCard key={game.id} game={game} known={game.ra ? progress[game.ra.game_id] : undefined} onOpen={onOpen} />
+            ))}
+          </ul>
+        ) : (
+          <div className="blank" role="status">
+            <h2>{t("library.none.title")}</h2>
+            <p>{wanted.trim() ? t("library.none.search", { query: wanted.trim() }) : filter === "all" ? "" : t(`library.none.${filter}`)}</p>
+            <Button
+              onClick={() => {
+                setQuery("");
+                setFilter("all");
+                search.current?.focus();
+              }}
+            >
+              {t("library.none.clear")}
+            </Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-const GameCard = memo(function GameCard({ game, known, onOpen }: { game: Game; known: Known | undefined; onOpen: LibraryProps["onOpen"] }) {
+/** The cover is the one that travels into the page. */
+export type OpenGame = (game: Game, cover: Element | null) => void;
+
+const GameCard = memo(function GameCard({ game, known, onOpen }: { game: Game; known: Known | undefined; onOpen: OpenGame }) {
   const { t } = useI18n();
   const cover = useRef<HTMLButtonElement>(null);
   const need = needOf(game, game.ra && known ? { [game.ra.game_id]: known } : {});
   return (
-    <li className="card" data-need={need.kind}>
+    <li className="card" data-need={need.kind} data-glide="">
       <button
         ref={cover}
         type="button"
         className="card__button"
+        data-opens={`shelf:${game.id}`}
         onClick={() => onOpen(game, cover.current?.querySelector(".cover") ?? null)}
       >
-        <Cover name={game.name} src={game.art.capsule} />
+        <Cover name={game.name} src={game.art.capsule} spot={`shelf:${game.id}`} />
         <span className="card__name">{game.name}</span>
         {need.kind === "progress" ? (
           <span className="card__progress" data-full={need.progress.unlocked === need.progress.total ? "" : undefined}>
@@ -184,7 +193,7 @@ function EmptyShelf({ onAdd, onQuiver }: { onAdd: () => void; onQuiver: () => vo
   return (
     <div className="empty">
       <div className="empty__shelf" aria-hidden="true">{GHOSTS.map((name) => <span key={name} className="cover" />)}</div>
-      <h1>{t("library.empty.title")}</h1>
+      <h1 tabIndex={-1}>{t("library.empty.title")}</h1>
       <p>{t("library.empty.body")}</p>
       <div className="form__actions">
         <Button variant="primary" size="lg" onClick={onQuiver}>{t("library.empty.quiver")}</Button>

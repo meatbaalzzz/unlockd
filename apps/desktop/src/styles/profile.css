@@ -1,0 +1,9 @@
+/* The profile page. */
+.profile {
+  display: grid;
+  gap: 24px;
+}
+
+.profile h1 {
+  font-size: var(--text-28);
+}

@@ -83,7 +83,7 @@ describe("createI18n", () => {
 
   it("explains every error, also those of a newer daemon", () => {
     const { error } = createI18n("en");
-    const codes: ErrorCode[] = ["auth_failed", "network", "not_logged_in", "not_found", "io", "bad_request", "unsupported", "daemon_down"];
+    const codes: ErrorCode[] = ["auth_failed", "network", "not_logged_in", "not_found", "io", "bad_request", "unsupported", "no_web_key", "daemon_down"];
     for (const code of codes) expect(`error.${code}` in en).toBe(true);
     expect(error(new ApiError("io", "disk full."))).toBe("This computer returned an error. Unlockd says: disk full.");
     expect(error(new ApiError("brand_new" as ErrorCode, "surprise"))).toContain("surprise");

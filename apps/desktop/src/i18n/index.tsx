@@ -8,6 +8,8 @@ export type Lang = "en" | "es";
 export type Key = keyof typeof en;
 type Plural = readonly [one: string, other: string];
 export type Catalogue = { readonly [K in Key]: (typeof en)[K] extends string ? string : Plural };
+/** The texts of one part, kept in a folder of its own. */
+export type Part<P extends string> = Pick<Catalogue, Extract<Key, `${P}.${string}`>>;
 
 export const CATALOGUES: Record<Lang, Catalogue> = { en, es };
 

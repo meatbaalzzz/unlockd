@@ -6,13 +6,13 @@ import { External } from "../components/External";
 import { LoginForm } from "../components/LoginForm";
 import { PositionPicker, Preview, sampleToast, ThemePicker, type PreviewHandle } from "../components/notifications";
 import { ErrorNotice } from "../components/Notice";
+import { WebKeyForm } from "../components/WebKeyForm";
 import { QuiverPicker, useQuiver } from "../components/QuiverPicker";
 import { useI18n } from "../i18n";
 import { LINKS } from "../links";
+import { useFade } from "../nav";
+import { SECTIONS, type Section } from "../routes";
 import { useApp, useAppState, useTask } from "../state/context";
-
-export const SECTIONS = ["account", "integrations", "appearance", "notifications", "language", "general", "about"] as const;
-export type Section = (typeof SECTIONS)[number];
 
 export function Settings({ section, onSection, onOnboarding }: {
   section: Section;
@@ -23,6 +23,7 @@ export function Settings({ section, onSection, onOnboarding }: {
   const app = useApp();
   const settings = useAppState((s) => s.settings);
   const [error, setError] = useState<ApiError | null>(null);
+  const body = useFade<HTMLElement>(section);
   useEffect(() => {
     app.onSettingsError = setError;
     return () => {
@@ -34,7 +35,7 @@ export function Settings({ section, onSection, onOnboarding }: {
   return (
     <div className="settings">
       <div className="settings__side">
-        <h1 className="u-visually-hidden">{t("settings.title")}</h1>
+        <h1 className="u-visually-hidden" tabIndex={-1}>{t("settings.title")}</h1>
         <nav aria-label={t("settings.sections")}>
           <ul className="settings__nav">
             {SECTIONS.map((id) => (
@@ -45,7 +46,7 @@ export function Settings({ section, onSection, onOnboarding }: {
           </ul>
         </nav>
       </div>
-      <section className="settings__body" aria-labelledby="section-title" key={section}>
+      <section ref={body} className="settings__body" aria-labelledby="section-title">
         <h2 id="section-title">{t(`${section}.title`)}</h2>
         {error ? <ErrorNotice error={error} title={t("settings.notSaved")} /> : null}
         {section === "account" ? <Account /> : null}
@@ -75,11 +76,11 @@ function Account() {
   }
   return (
     <div className="stack">
-      <div className="profile">
+      <div className="me">
         <Badge src={account.avatar_url} size={96} loading="eager" />
         <div>
-          <p className="profile__name">{account.display_name}</p>
-          <dl className="profile__points">
+          <p className="me__name">{account.display_name}</p>
+          <dl className="me__points">
             <div><dd className="u-count gold">{number(account.softcore_points)}</dd><dt>{t("account.casual")}</dt></div>
             <div><dd className="u-count">{number(account.points)}</dd><dt>{t("account.hardcore")}</dt></div>
           </dl>
@@ -87,12 +88,43 @@ function Account() {
         </div>
       </div>
       <p className="muted narrow">{t("account.casual.note")}</p>
+      <WebKey stored={account.web_api} />
       <div className="line">
         <p className="muted">{t("account.logout.note")}</p>
         <Button size="sm" busy={logout.busy} onClick={() => void logout.run()}>{t("account.logout")}</Button>
       </div>
       {logout.error ? <ErrorNotice error={logout.error} /> : null}
     </div>
+  );
+}
+
+function WebKey({ stored }: { stored: boolean }) {
+  const { t } = useI18n();
+  const app = useApp();
+  const [changing, setChanging] = useState(false);
+  const remove = useTask(() => app.setWebKey(null));
+  return (
+    <section className="webkey" aria-labelledby="webkey-title">
+      <h3 id="webkey-title">{t("webkey.title")}</h3>
+      {stored && !changing ? (
+        <>
+          <div className="line">
+            <p className="muted narrow" role="status">{t("webkey.stored")}</p>
+            <div className="webkey__actions">
+              <Button size="sm" onClick={() => setChanging(true)}>{t("common.change")}</Button>
+              <Button size="sm" variant="danger" busy={remove.busy} onClick={() => void remove.run()}>{t("webkey.remove")}</Button>
+            </div>
+          </div>
+          {remove.error ? <ErrorNotice error={remove.error} /> : null}
+        </>
+      ) : (
+        <>
+          <p className="muted narrow">{t("webkey.body")}</p>
+          <p className="muted narrow">{t("webkey.where")}</p>
+          <WebKeyForm onDone={() => setChanging(false)} {...(stored ? { onCancel: () => setChanging(false) } : {})} />
+        </>
+      )}
+    </section>
   );
 }
 
