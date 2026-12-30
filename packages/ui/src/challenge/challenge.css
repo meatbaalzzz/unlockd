@@ -1,0 +1,294 @@
+@layer unlockd.tokens, unlockd.base, unlockd.components;
+
+/*
+ * One small card per challenge, in the materials of the six notifications. Quieter than them: it is
+ * there while you play, so it is small, still and without shadows that reach the game.
+ */
+@layer unlockd.components {
+  .uct {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    inline-size: max-content;
+    max-inline-size: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .uct[data-align="right"] {
+    justify-items: end;
+  }
+
+  .uct[data-align="center"] {
+    justify-items: center;
+  }
+
+  .uct[data-detail="badge"] {
+    grid-auto-flow: column;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .uct__more > span {
+    display: block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgb(20 22 27 / 0.85);
+    color: #ece8df;
+    font-family: var(--font-count);
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  /* Two classes: the order of the style sheets depends on the page. */
+  .ut.uc {
+    --uc-badge: 40px;
+    --uc-ink: #ece8df;
+    --uc-ink-2: #c6c8d0;
+    display: grid;
+    grid-template-columns: var(--uc-badge) minmax(0, 1fr);
+    column-gap: 11px;
+    align-items: center;
+    max-inline-size: 300px;
+    padding: 7px 16px 7px 7px;
+    color: var(--uc-ink);
+  }
+
+  .uc[data-detail="full"] {
+    max-inline-size: 340px;
+  }
+
+  .uc[data-detail="badge"] {
+    --uc-badge: 48px;
+    grid-template-columns: var(--uc-badge);
+    padding: 3px;
+  }
+
+  /* There is no text to keep legible, and hardly any background. */
+  .uc[data-detail="badge"] > .uc__badge {
+    opacity: var(--ut-opacity);
+  }
+
+  .uc__badge {
+    position: relative;
+    inline-size: var(--uc-badge);
+    block-size: var(--uc-badge);
+    overflow: hidden;
+    border-radius: 4px;
+  }
+
+  .uc__badge .u-badge {
+    border-radius: 0;
+  }
+
+  .uc__text {
+    position: relative;
+    display: grid;
+    row-gap: 1px;
+  }
+
+  .uc__title {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .uc__desc {
+    font-size: 12.5px;
+    font-weight: 450;
+    line-height: 1.3;
+    color: var(--uc-ink-2);
+  }
+
+  .uc__desc.ut-clamp {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  /* Unlockd: the panel, with the light of something in progress. */
+  .uc[data-theme="unlockd"] > .uc__bg {
+    border: 1px solid #333846;
+    border-radius: 9px;
+    background: #1c1f27;
+  }
+
+  .uc[data-theme="unlockd"] .uc__title {
+    font-stretch: 112%;
+    word-spacing: 0.06em;
+  }
+
+  .uc[data-theme="unlockd"]::after {
+    content: "";
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    inline-size: 9px;
+    block-size: 4px;
+    border-radius: 1px;
+    background: #f2b84b;
+    box-shadow: 0 0 0 1px rgb(20 22 27 / 0.8);
+  }
+
+  /* Living room '08: a thin pill, a round picture. */
+  .uc[data-theme="trophy"] {
+    --uc-ink: #ffffff;
+    --uc-ink-2: #e2e5ec;
+    padding: 6px 20px 6px 6px;
+  }
+
+  .uc[data-theme="trophy"][data-detail="badge"] {
+    padding: 4px;
+  }
+
+  .uc[data-theme="trophy"] > .uc__bg {
+    border: 1px solid rgb(255 255 255 / 0.5);
+    border-radius: 28px;
+    background: rgb(16 19 26 / 0.86);
+  }
+
+  .uc[data-theme="trophy"] > .uc__badge {
+    border-radius: 50%;
+  }
+
+  .uc[data-theme="trophy"] .uc__title {
+    font-size: 15px;
+    font-weight: 350;
+  }
+
+  .uc[data-theme="trophy"] .uc__desc {
+    font-weight: 350;
+  }
+
+  /* Super 16: the window of the menu. */
+  .uc[data-theme="super16"] {
+    --uc-ink: #ffe58a;
+    --uc-ink-2: #f7f5ff;
+    padding: 12px 18px 12px 12px;
+  }
+
+  .uc[data-theme="super16"][data-detail="badge"] {
+    padding: 8px;
+  }
+
+  .uc[data-theme="super16"] > .uc__bg {
+    inset: 5px;
+    background: linear-gradient(#3344ad 0 25%, #2c3a9a 25% 50%, #253086 50% 75%, #1f2773 75%);
+  }
+
+  .uc__frame {
+    position: absolute;
+    inset: 0;
+    border: 8px solid transparent;
+    border-image-slice: 32;
+    border-image-width: 8px;
+    border-image-repeat: stretch;
+    image-rendering: pixelated;
+  }
+
+  .uc[data-theme="super16"] :is(.uc__badge, .uc__bg),
+  .uc[data-theme="dmg"] :is(.uc__badge, .uc__bg) {
+    border-radius: 0;
+  }
+
+  .uc:is([data-theme="super16"], [data-theme="dmg"], [data-theme="arcade"]) :is(.uc__title, .uc__desc) {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 17px;
+  }
+
+  .uc[data-theme="super16"] :is(.uc__title, .uc__desc) {
+    text-shadow: 1.5px 1.5px 0 #0b0d2a, var(--ut-halo);
+  }
+
+  /* Pocket: four shades. */
+  .uc[data-theme="dmg"] {
+    --uc-ink: var(--d0);
+    --uc-ink-2: var(--d0);
+    padding: 9px 14px 9px 9px;
+  }
+
+  .uc[data-theme="dmg"][data-detail="badge"] {
+    padding: 3px;
+  }
+
+  .uc[data-theme="dmg"] > .uc__bg {
+    background: var(--d3);
+  }
+
+  .uc[data-theme="dmg"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 3px solid var(--d0);
+  }
+
+  .uc[data-theme="dmg"] .uc__title {
+    text-shadow: 1px 0 0 var(--d0), var(--ut-halo);
+  }
+
+  /* Cartridge: its label, on grey plastic. */
+  .uc[data-theme="cart64"] {
+    --uc-ink: #1d1b20;
+    --uc-ink-2: #3a363c;
+    padding: 10px 18px 14px 11px;
+  }
+
+  .uc[data-theme="cart64"][data-detail="badge"] {
+    padding: 6px;
+  }
+
+  .uc[data-theme="cart64"] > .uc__bg {
+    border: 4px solid #8b8e99;
+    border-radius: 9px;
+    background: linear-gradient(#f7f0de 0 calc(100% - 6px), #2f62c9 0 calc(100% - 3px), #dc3b3f 0);
+    box-shadow: inset 0 0 0 1px #5d606b;
+  }
+
+  .uc[data-theme="cart64"] .uc__title {
+    font-size: 16px;
+    font-weight: 900;
+    font-stretch: 72%;
+    line-height: 1.05;
+    word-spacing: 0.12em;
+  }
+
+  .uc[data-theme="cart64"] .uc__desc {
+    font-weight: 550;
+    font-stretch: 84%;
+    word-spacing: 0.08em;
+  }
+
+  /* Arcade: the tube. */
+  .uc[data-theme="arcade"] {
+    --uc-ink: #ffd23f;
+    --uc-ink-2: #6fe3ff;
+    padding: 9px 20px 9px 12px;
+    text-transform: uppercase;
+  }
+
+  .uc[data-theme="arcade"][data-detail="badge"] {
+    padding: 6px;
+  }
+
+  .uc[data-theme="arcade"] > :is(.uc__bg, .uc__lines) {
+    border-radius: 18px / 11px;
+  }
+
+  .uc[data-theme="arcade"] > .uc__bg {
+    background: #07060c;
+    box-shadow: inset 0 0 0 2px #34313f;
+  }
+
+  .uc[data-theme="arcade"] .uc__title {
+    letter-spacing: 1px;
+    text-shadow: 1px 0 0 #ffd23f, var(--ut-halo);
+  }
+
+  .uc__lines {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 0.26) 2px 3px);
+    pointer-events: none;
+  }
+}

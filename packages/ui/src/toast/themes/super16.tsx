@@ -27,7 +27,7 @@ const CURSOR: PixelArt = {
   rows: ["wwwwwww", " wwwww ", "  www  ", "   w   "],
 };
 
-const FRAME = /* @__PURE__ */ toDataUri(WINDOW_FRAME, 8);
+export const FRAME = /* @__PURE__ */ toDataUri(WINDOW_FRAME, 8);
 const POINTER = /* @__PURE__ */ toDataUri(CURSOR, 2);
 
 /** A window opens in steps and the text types itself in, one letter at a time. */

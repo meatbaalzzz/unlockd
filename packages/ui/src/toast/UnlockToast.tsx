@@ -33,6 +33,8 @@ export interface UnlockToastProps {
   /** Milliseconds between the end of the entrance and the start of the exit. */
   durationMs?: number;
   sound?: boolean;
+  /** From 0 to 1. */
+  volume?: number;
   lang?: Lang;
   /** Which way it comes and goes. `<ToastStage>` sets these from the corner. */
   edge?: Edge;
@@ -54,7 +56,7 @@ export const clampOpacity = (value: number): number =>
 
 /** One notification in one of the six themes. At rest it shows its final pose. */
 export function UnlockToast({
-  ref, theme, toast, opacity = 0.92, scale = 1, durationMs = 5000, sound = false, lang = "en",
+  ref, theme, toast, opacity = 0.92, scale = 1, durationMs = 5000, sound = false, volume, lang = "en",
   edge = "top", align = "left", play = false, stay = false, onDone, decorative = false,
   className, style,
 }: UnlockToastProps) {
@@ -62,6 +64,8 @@ export function UnlockToast({
   const active = useRef<{ stop(): void; timeline: gsap.core.Timeline | null } | null>(null);
   const done = useRef(onDone);
   done.current = onDone;
+  const loudness = useRef(volume);
+  loudness.current = volume;
 
   const stop = () => active.current?.stop();
 
@@ -95,7 +99,7 @@ export function UnlockToast({
         const tl = gsap.timeline({ onComplete: () => settle("finished") });
         entry.timeline = tl;
         tl.set(element, { visibility: "visible" }, 0);
-        if (sound) tl.call(() => { silence = playCue(theme); }, [], 0);
+        if (sound) tl.call(() => { silence = playCue(theme, loudness.current); }, [], 0);
 
         if (reduced) {
           tl.fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.12, ease: "none" }, 0);

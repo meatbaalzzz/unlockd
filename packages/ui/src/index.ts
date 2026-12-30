@@ -27,7 +27,8 @@ export { CompletionCelebration, type CompletionCelebrationProps } from "./rarity
 export { UnlockToast, type PlayResult, type UnlockToastHandle, type UnlockToastProps } from "./toast/UnlockToast";
 export { parseCorner, ToastStage, type ToastStageHandle, type ToastStageProps } from "./toast/ToastStage";
 export { holdFor, PlayQueue } from "./toast/queue";
-export { playCue, type Cue } from "./toast/sound";
+export { cueLength, DEFAULT_VOLUME, playCue, type Cue } from "./toast/sound";
+export { ChallengeTray, type ChallengeTrayProps } from "./challenge/ChallengeTray";
 export { kindLabel, THEME_INFO, toastSentence, type ThemeInfo } from "./toast/copy";
 
 export { Led, LogoMark, Wordmark, type LedProps, type LedState, type LogoMarkProps, type WordmarkProps } from "./brand/Brand";

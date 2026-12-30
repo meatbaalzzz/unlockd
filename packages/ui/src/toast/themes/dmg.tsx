@@ -14,22 +14,29 @@ const SHADES = [
 
 const channel = (i: 0 | 1 | 2): string => SHADES.map((shade) => shade[i]).join(" ");
 
+/** An SVG filter that leaves a picture in the four shades. */
+export function ShadesFilter({ id }: { id: string }) {
+  return (
+    <svg className="ut-d__defs" aria-hidden="true" width="0" height="0">
+      <filter id={id} colorInterpolationFilters="sRGB">
+        <feColorMatrix type="matrix" values="0.34 0.6 0.14 0 -0.02  0.34 0.6 0.14 0 -0.02  0.34 0.6 0.14 0 -0.02  0 0 0 1 0" />
+        <feComponentTransfer>
+          <feFuncR type="discrete" tableValues={channel(0)} />
+          <feFuncG type="discrete" tableValues={channel(1)} />
+          <feFuncB type="discrete" tableValues={channel(2)} />
+        </feComponentTransfer>
+      </filter>
+    </svg>
+  );
+}
+
 /** Everything, badge included, in four shades. Moves the way a tile layer scrolls: in jumps. */
 export const dmg: ToastThemeModule = {
   View({ toast }) {
     const filter = `ut-dmg-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
     return (
       <div className="ut-d" data-part="all">
-        <svg className="ut-d__defs" aria-hidden="true" width="0" height="0">
-          <filter id={filter} colorInterpolationFilters="sRGB">
-            <feColorMatrix type="matrix" values="0.34 0.6 0.14 0 -0.02  0.34 0.6 0.14 0 -0.02  0.34 0.6 0.14 0 -0.02  0 0 0 1 0" />
-            <feComponentTransfer>
-              <feFuncR type="discrete" tableValues={channel(0)} />
-              <feFuncG type="discrete" tableValues={channel(1)} />
-              <feFuncB type="discrete" tableValues={channel(2)} />
-            </feComponentTransfer>
-          </filter>
-        </svg>
+        <ShadesFilter id={filter} />
         <span className="ut-bg ut-d__shadow" />
         <span className="ut-bg ut-d__bg" />
         <span className="ut-d__frame" />
