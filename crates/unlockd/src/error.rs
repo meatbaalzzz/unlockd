@@ -14,6 +14,7 @@ pub enum Code {
     Network,
     Io,
     Unsupported,
+    NoWebKey,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -192,6 +192,11 @@ impl MockServer {
         state.canned.insert(call.into(), (status, body.into()));
     }
 
+    /// Back to its own answers.
+    pub fn clear_answers(&self) {
+        self.state.lock().unwrap().canned.clear();
+    }
+
     pub fn unlock(&self, achievement_id: u32) {
         let mut state = self.state.lock().unwrap();
         state.unlocks.insert(achievement_id, now());
