@@ -82,7 +82,13 @@ function GameView({ game, onAccount }: { game: LibraryGame; onAccount: () => voi
         {launch.error ? <ErrorNotice error={launch.error} /> : null}
         <SupportNotice game={game} />
         {game.support !== "unsupported" && (game.support !== "unknown" || game.ra) ? (
-          <SetSection loaded={loaded} none={none} unknown={t("game.none.notFound")} onRetry={() => void loadSet(game.id)} />
+          <SetSection
+            loaded={loaded}
+            none={none}
+            unknown={t("game.none.notFound")}
+            reach={game.support === "ready" || game.support === "live"}
+            onRetry={() => void loadSet(game.id)}
+          />
         ) : null}
         <Files game={game} />
         <Unlink game={game} />

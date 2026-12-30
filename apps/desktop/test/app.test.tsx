@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { button, card, open, openGame } from "./open";
+import { badges, button, card, open, openGame } from "./open";
 
 describe("the first run", () => {
   it("goes from the account to the library", async () => {
@@ -127,7 +127,7 @@ describe("the library", () => {
 describe("a game", () => {
   it("shows its set, walks it with the keyboard and filters it", async () => {
     const { user, page } = await openGame("Lantern of Ossel");
-    const options = await page.findAllByRole("option");
+    const options = await badges();
     expect(options).toHaveLength(29);
     act(() => options[0]!.focus());
     await user.keyboard("{ArrowRight}{ArrowRight}");
@@ -137,7 +137,7 @@ describe("a game", () => {
     await user.keyboard("{End}");
     expect(document.activeElement).toBe(options[28]);
     await user.click(page.getByRole("radio", { name: "Unlocked 17" }));
-    expect(page.getAllByRole("option")).toHaveLength(17);
+    expect(await badges()).toHaveLength(17);
     await user.click(page.getByRole("radio", { name: "List" }));
     expect(page.queryByRole("listbox")).toBeNull();
     expect(page.getAllByRole("heading", { level: 3 })).toHaveLength(17);
@@ -155,7 +155,7 @@ describe("a game", () => {
 
   it("keeps the button that unlinks at the very end, and asks first", async () => {
     const { user, page, mock, asked } = await openGame("Moth Kingdom");
-    await page.findAllByRole("option");
+    await badges();
     const buttons = page.getAllByRole("button");
     const unlink = buttons.filter((b) => b.textContent === "Unlink game");
     const last = buttons.filter((b) => !b.getAttribute("aria-label")).at(-1);
@@ -186,7 +186,7 @@ describe("a game", () => {
     const { user, page, asked } = await openGame("Paper Comet");
     expect(page.getByText(/Unlockd identifies a game by its ROM/)).toBeTruthy();
     await user.click(page.getByRole("button", { name: "Link ROM" }));
-    expect(await page.findAllByRole("option")).toHaveLength(20);
+    expect(await badges()).toHaveLength(20);
     expect(asked("library.link_rom")).toEqual([{ id: "paper-comet", path: "/home/robin/roms/new-game.sfc" }]);
   });
 
