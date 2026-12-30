@@ -53,19 +53,20 @@ export function travel(from: End | null, to: End | null, duration = 0.26): Trave
   for (const element of elements) element.toggleAttribute("data-travelling", true);
 
   const at = { p: 0 };
+  let now = start;
   const place = () => {
     const end = rectOf(to);
     if (at.p > 0 && !onScreen(end)) return flight.revert();
     const mix = (a: number, b: number) => a + (b - a) * at.p;
-    gsap.set(copy, {
-      x: mix(start.left, end.left), y: mix(start.top, end.top),
-      scaleX: mix(start.width, end.width) / width, scaleY: mix(start.height, end.height) / height,
-    });
+    now = new DOMRect(
+      mix(start.left, end.left), mix(start.top, end.top), mix(start.width, end.width), mix(start.height, end.height),
+    );
+    gsap.set(copy, { x: now.left, y: now.top, scaleX: now.width / width, scaleY: now.height / height });
   };
   let arrive = () => {};
   const flight: Flight = {
     ends: [from, to],
-    now: () => copy.getBoundingClientRect(),
+    now: () => now,
     finished: new Promise((resolve) => (arrive = resolve)),
     revert: () => {
       if (!flights.delete(flight)) return;
