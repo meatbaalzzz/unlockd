@@ -40,6 +40,7 @@ const METHODS: &[&str] = &[
     "settings.get",
     "settings.set",
     "overlay.preview",
+    "overlay.preview_challenge",
     "autostart.get",
     "autostart.set",
 ];
@@ -287,7 +288,8 @@ mod tests {
             .filter_map(|l| l.strip_prefix("| `"))
             // `settings.get` / `settings.set` share a row.
             .flat_map(|l| l.split('|').next().unwrap_or_default().split('`'))
-            .filter(|m| m.contains('.') && *m != "events.subscribe")
+            // The last one is only for the overlay.
+            .filter(|m| m.contains('.') && !["events.subscribe", "overlay.sounding"].contains(m))
             .collect();
         assert_eq!(documented, METHODS);
     }

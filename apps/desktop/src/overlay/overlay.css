@@ -12,3 +12,27 @@ body {
   width: 1400px;
   visibility: hidden;
 }
+
+/* The challenges, against their corner of a window that may be larger than them. */
+.tray {
+  position: fixed;
+  display: flex;
+  inset-inline: 0;
+  padding-inline: var(--margin);
+}
+
+.tray[data-edge="top"] {
+  top: var(--margin);
+}
+
+.tray[data-edge="bottom"] {
+  bottom: var(--margin);
+}
+
+.tray[data-align="center"] {
+  justify-content: center;
+}
+
+.tray[data-align="right"] {
+  justify-content: flex-end;
+}

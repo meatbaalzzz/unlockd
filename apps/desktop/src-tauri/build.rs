@@ -19,6 +19,8 @@ fn main() {
         "overlay_ready",
         "overlay_show",
         "overlay_hide",
+        "overlay_sounding",
+        "challenges_ready",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri configuration is valid");

@@ -3,6 +3,7 @@ import { paintScene } from "../art/scene";
 import type { Route, Section } from "../routes";
 import { ApiError, type Listener, type Transport } from "./client";
 import { PLAYERS, REMARKS } from "./mock-data";
+import { merge } from "./patch";
 import type {
   Account, Achievement, AchievementDetail, AchievementSet, Award, Comment, Comments, Console, DaemonEvent, Game, Kind,
   Master, Methods, NewGame, Pictures, Profile, ProfileGame, ProfileUnlock, QuiverGame, RaGame, RecentUnlock, Session, Settings, SettingsPatch, Status, Support,
@@ -149,14 +150,13 @@ export class MockTransport implements Transport {
     const base: Settings = {
       language: lang,
       appearance: look,
-      overlay: { enabled: true, position: "top-right", theme: "unlockd", opacity: 0.95, scale: 1, duration_ms: 5000, sound: false },
+      overlay: { enabled: true, position: "top-right", theme: "unlockd", opacity: 0.95, scale: 1, duration_ms: 5000, sound: false, volume: 0.85, duck: false,
+        challenges: { enabled: true, position: "bottom-right", theme: null, detail: "title", opacity: 0.85, scale: 1 },
+      },
       quiver: { path: null, auto_sync: true },
       onboarded: scene !== "onboarding",
     };
-    this.settings = {
-      ...base, ...settings,
-      overlay: { ...base.overlay, ...settings.overlay }, quiver: { ...base.quiver, ...settings.quiver },
-    };
+    this.settings = merge(base, settings);
     this.account = scene === "loggedout" || scene === "onboarding" ? null : this.#robin();
     this.games = scene === "empty" || scene === "onboarding" ? [] : SEEDS.map((seed, i) => this.#game(seed, i));
     for (const { name, set, daysAgo } of ELSEWHERE) this.elsewhere.set(raId(name), { ...this.#makeSet(name, set[0], this.#has(set[1]), daysAgo), ...photos(name) });
@@ -236,6 +236,7 @@ export class MockTransport implements Transport {
           ? ["library.json was damaged; it was set aside as library.json.damaged and an empty one was started"]
           : [],
         community: this.scene !== "private",
+        can_duck: this.scene !== "private",
       };
     },
     "daemon.shutdown": () => null,
@@ -410,14 +411,12 @@ export class MockTransport implements Transport {
     },
     "settings.get": () => this.settings,
     "settings.set": (patch) => {
-      const now = this.settings;
-      this.settings = {
-        ...now, ...patch, overlay: { ...now.overlay, ...patch.overlay }, quiver: { ...now.quiver, ...patch.quiver },
-      };
+      this.settings = merge(this.settings, patch);
       this.emit({ event: "settings.changed", data: this.settings });
       return this.settings;
     },
     "overlay.preview": () => null,
+    "overlay.preview_challenge": () => null,
     "autostart.get": () => ({ enabled: this.autostart, supported: true }),
     "autostart.set": ({ enabled }) => {
       this.autostart = enabled;
@@ -444,7 +443,7 @@ export class MockTransport implements Transport {
     const session: Session = {
       id: `session-${++this.#serial}`, game, port_name: `${game.name} Recompiled`, port_version: "1.4.2",
       state: set ? "active" : "no_set", message: null, ra: set?.ra ?? null, frames: 151_204, dropped_frames: 0,
-      unlocked: set?.unlocked ?? 0, total: set?.achievements.length ?? 0, started_at: Date.now() - 42 * 60_000,
+      unlocked: set?.unlocked ?? 0, total: set?.achievements.length ?? 0, challenges: [], started_at: Date.now() - 42 * 60_000,
     };
     this.sessions = [...this.sessions, session];
     this.emit({ event: "session.started", data: session });

@@ -268,4 +268,57 @@ describe("settings", () => {
     await user.click(await button("Show it on my screen"));
     expect(asked("overlay.preview")).toHaveLength(1);
   });
+
+  it("keep the options of the notifications beside the preview, or put them away", async () => {
+    const { mock, user, asked } = await open();
+    await card("Lantern of Ossel");
+    await user.click(await button("Settings"));
+    await user.click(await button("Notifications"));
+    const options = () => screen.queryByRole("complementary", { name: "Options" });
+    expect(screen.getByRole("img", { name: "Preview: Unlockd, Top right" })).toBeTruthy();
+    await user.click(within(options()!).getByRole("radio", { name: "Pocket" }));
+    expect(screen.getByRole("img", { name: "Preview: Pocket, Top right" })).toBeTruthy();
+
+    await user.click(screen.getByRole("tab", { name: "Challenges" }));
+    await user.click(await screen.findByRole("radio", { name: "All of it" }));
+    await user.click(screen.getByRole("switch", { name: "Same style as the notification" }));
+    await user.click(await screen.findByRole("radio", { name: "Arcade" }));
+    await waitFor(() => expect(mock.settings.overlay).toMatchObject({
+      theme: "dmg", challenges: { detail: "full", theme: "arcade", position: "bottom-right", enabled: true },
+    }));
+    await user.click(await button("Show it on my screen"));
+    expect(asked("overlay.preview_challenge")).toHaveLength(1);
+    expect(asked("overlay.preview")).toEqual([]);
+
+    const toggle = await button("Hide options");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    await user.click(toggle);
+    await waitFor(() => expect(options()).toBeNull());
+    await user.click(await button("Show options"));
+    // Where you left them.
+    expect(screen.getByRole("tab", { name: "Challenges" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("offer the adaptive sound only where it works, and with a sound", async () => {
+    const able = await open();
+    await card("Lantern of Ossel");
+    await able.user.click(await button("Settings"));
+    await able.user.click(await button("Notifications"));
+    await able.user.click(screen.getByRole("tab", { name: "Sound" }));
+    const duck = () => screen.getByRole<HTMLInputElement>("switch", { name: "Adaptive sound" });
+    expect(duck().disabled).toBe(true);
+    await able.user.click(screen.getByRole("switch", { name: "Sound" }));
+    await able.user.click(duck());
+    await waitFor(() => expect(able.mock.settings.overlay).toMatchObject({ sound: true, duck: true }));
+  });
+
+  it("say what the adaptive sound needs", async () => {
+    const { user } = await open({ scene: "private" });
+    await card("Lantern of Ossel");
+    await user.click(await button("Settings"));
+    await user.click(await button("Notifications"));
+    await user.click(screen.getByRole("tab", { name: "Sound" }));
+    expect(screen.getByText(/needs PipeWire/)).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>("switch", { name: "Adaptive sound" }).disabled).toBe(true);
+  });
 });

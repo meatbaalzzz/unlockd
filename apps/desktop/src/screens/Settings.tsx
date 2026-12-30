@@ -1,10 +1,9 @@
-import { Badge, Button, SegmentedControl, Slider, Switch } from "@unlockd/ui";
-import { useEffect, useRef, useState } from "react";
+import { Badge, Button, SegmentedControl, Switch } from "@unlockd/ui";
+import { useEffect, useState } from "react";
 import type { ApiError } from "../client/client";
 import type { Settings as Values } from "../client/types";
 import { External } from "../components/External";
 import { LoginForm } from "../components/LoginForm";
-import { PositionPicker, Preview, sampleToast, ThemePicker, type PreviewHandle } from "../components/notifications";
 import { ErrorNotice } from "../components/Notice";
 import { WebKeyForm } from "../components/WebKeyForm";
 import { QuiverPicker, useQuiver } from "../components/QuiverPicker";
@@ -13,6 +12,7 @@ import { LINKS } from "../links";
 import { useFade } from "../nav";
 import { SECTIONS, type Section } from "../routes";
 import { useApp, useAppState, useTask } from "../state/context";
+import { Notifications } from "./Notifications";
 
 export function Settings({ section, onSection, onOnboarding }: {
   section: Section;
@@ -46,13 +46,13 @@ export function Settings({ section, onSection, onOnboarding }: {
           </ul>
         </nav>
       </div>
-      <section ref={body} className="settings__body" aria-labelledby="section-title">
-        <h2 id="section-title">{t(`${section}.title`)}</h2>
+      <section ref={body} className="settings__body" data-section={section} aria-labelledby="section-title">
+        {section === "notifications" ? null : <h2 id="section-title">{t(`${section}.title`)}</h2>}
         {error ? <ErrorNotice error={error} title={t("settings.notSaved")} /> : null}
         {section === "account" ? <Account /> : null}
         {section === "integrations" ? <Quiver settings={settings} /> : null}
         {section === "appearance" ? <Appearance settings={settings} /> : null}
-        {section === "notifications" ? <Notifications settings={settings} /> : null}
+        {section === "notifications" ? <Notifications overlay={settings.overlay} titleId="section-title" /> : null}
         {section === "language" ? <Language settings={settings} /> : null}
         {section === "general" ? <General onOnboarding={onOnboarding} /> : null}
         {section === "about" ? <About /> : null}
@@ -168,66 +168,6 @@ function Appearance({ settings }: { settings: Values }) {
         ))}
       </div>
       <p className="muted narrow">{t("appearance.note")}</p>
-    </div>
-  );
-}
-
-function Notifications({ settings: { overlay } }: { settings: Values }) {
-  const { t, lang } = useI18n();
-  const app = useApp();
-  const preview = useRef<PreviewHandle>(null);
-  const percent = (value: number) => `${Math.round(value * 100)} %`;
-  const change = (patch: Partial<Values["overlay"]>) => app.change({ overlay: patch });
-  const real = useTask(async () => {
-    await app.flush();
-    // The badge travels as a link, and the sample's is drawn here, so the daemon sends its own.
-    const { title, description, points } = sampleToast(overlay.theme, lang, "");
-    await app.client.call("overlay.preview", { title, description, points });
-    setSent(true);
-  });
-  const [sent, setSent] = useState(false);
-  return (
-    <div className="stack notifications">
-      <Switch
-        label={t("notifications.enabled")}
-        description={t("notifications.enabled.note")}
-        checked={overlay.enabled}
-        onCheckedChange={(enabled) => change({ enabled })}
-      />
-      <div className="notifications__stage">
-        <Preview ref={preview} overlay={overlay} />
-        <div className="notifications__under">
-          <Button size="sm" onClick={() => preview.current?.replay()}>{t("notifications.replay")}</Button>
-          <Button size="sm" variant="quiet" disabled={!overlay.enabled} busy={real.busy} onClick={() => void real.run()}>{t("notifications.real")}</Button>
-          <span className="muted" role="status">{sent && !real.busy ? t("notifications.real.done") : ""}</span>
-        </div>
-        {real.error ? <ErrorNotice error={real.error} /> : null}
-      </div>
-      <h3>{t("notifications.theme")}</h3>
-      <ThemePicker value={overlay.theme} onValueChange={(theme) => change({ theme })} />
-      <div className="notifications__tune">
-        <div className="stack stack--tight">
-          <h3>{t("notifications.position")}</h3>
-          <PositionPicker value={overlay.position} onValueChange={(position) => change({ position })} />
-        </div>
-        <div className="stack">
-          <div>
-            <Slider label={t("notifications.opacity")} min={0.3} max={1} step={0.05} value={overlay.opacity} format={percent} onValueChange={(opacity) => change({ opacity })} aria-describedby="opacity-note" />
-            <p className="field__hint" id="opacity-note">{t("notifications.opacity.note")}</p>
-          </div>
-          <Slider label={t("notifications.scale")} min={0.75} max={1.5} step={0.05} value={overlay.scale} format={percent} onValueChange={(scale) => change({ scale })} />
-          <Slider
-            label={t("notifications.duration")}
-            min={2000}
-            max={10_000}
-            step={500}
-            value={overlay.duration_ms}
-            format={(ms) => t("notifications.seconds", { n: ms / 1000 })}
-            onValueChange={(duration_ms) => change({ duration_ms })}
-          />
-          <Switch label={t("notifications.sound")} description={t("notifications.sound.note")} checked={overlay.sound} onCheckedChange={(sound) => change({ sound })} />
-        </div>
-      </div>
     </div>
   );
 }

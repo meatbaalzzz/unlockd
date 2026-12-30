@@ -12,7 +12,7 @@ export default defineConfig({
     // The content security policy has no room for inlined scripts or styles.
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
-    rolldownOptions: { input: ["index.html", "overlay.html"] },
+    rolldownOptions: { input: ["index.html", "overlay.html", "challenges.html"] },
   },
   test: {
     environment: "jsdom",

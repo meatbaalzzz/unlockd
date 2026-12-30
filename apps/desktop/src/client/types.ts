@@ -1,7 +1,7 @@
 /** The wire types of docs/IPC.md. */
-import type { Corner, Toast, ToastTheme } from "@unlockd/ui";
+import type { Challenge, ChallengeDetail, Corner, Toast, ToastTheme } from "@unlockd/ui";
 
-export type { Corner, Toast, ToastTheme };
+export type { Challenge, ChallengeDetail, Corner, Toast, ToastTheme };
 
 export interface Account {
   username: string;
@@ -202,6 +202,8 @@ export interface Session {
   dropped_frames: number;
   unlocked: number;
   total: number;
+  /** What the player is in the middle of, oldest first. */
+  challenges: Challenge[];
   started_at: number;
 }
 
@@ -213,7 +215,24 @@ export interface OverlaySettings {
   scale: number;
   duration_ms: number;
   sound: boolean;
+  /** 0 to 1. */
+  volume: number;
+  /** Turns the game down while the sound plays. */
+  duck: boolean;
+  challenges: ChallengeSettings;
 }
+
+export interface ChallengeSettings {
+  enabled: boolean;
+  position: Corner;
+  /** Null follows the notification. */
+  theme: ToastTheme | null;
+  detail: ChallengeDetail;
+  opacity: number;
+  scale: number;
+}
+
+export type OverlayPatch = Partial<Omit<OverlaySettings, "challenges">> & { challenges?: Partial<ChallengeSettings> };
 
 export interface Settings {
   language: "system" | "en" | "es";
@@ -224,7 +243,7 @@ export interface Settings {
 }
 
 export type SettingsPatch = Partial<Omit<Settings, "overlay" | "quiver">> & {
-  overlay?: Partial<OverlaySettings>;
+  overlay?: OverlayPatch;
   quiver?: Partial<Settings["quiver"]>;
 };
 
@@ -238,6 +257,8 @@ export interface Status {
   warnings: string[];
   /** Other people's comments and unlocks may be shown. One constant in the engine decides. */
   community: boolean;
+  /** This system can turn a game down while a sound plays. */
+  can_duck: boolean;
 }
 
 export interface QuiverGame {
@@ -298,6 +319,7 @@ export interface Methods {
   "settings.get": [void, Settings];
   "settings.set": [SettingsPatch, Settings];
   "overlay.preview": [Partial<Toast>, null];
+  "overlay.preview_challenge": [void, null];
   "autostart.get": [void, Autostart];
   "autostart.set": [{ enabled: boolean }, Autostart];
 }
@@ -308,6 +330,7 @@ export interface Events {
   "session.ended": Session;
   "achievement.unlocked": { session_id: string; achievement: Achievement; game: Game | null };
   "overlay.toast": Toast;
+  "overlay.challenges": Challenge[];
   "settings.changed": Settings;
   "library.changed": Game[];
   "account.changed": Account | null;

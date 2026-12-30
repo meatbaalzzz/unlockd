@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-overlay-sounding"
+description = "Enables the overlay_sounding command without any pre-configured scope."
+commands.allow = ["overlay_sounding"]
+
+[[permission]]
+identifier = "deny-overlay-sounding"
+description = "Denies the overlay_sounding command without any pre-configured scope."
+commands.deny = ["overlay_sounding"]
