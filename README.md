@@ -6,8 +6,8 @@
 </h1>
 
 <p align="center">
-  <strong>Achievements for games that left the emulator.</strong><br>
-  Connect one RetroAchievements account to your PC recomps and decomps, on Linux.
+  <strong>RetroAchievements for native PC ports on Linux.</strong><br>
+  One account for your recomps and decomps. Achievements for games that left the emulator.
 </p>
 
 <p align="center">
@@ -21,8 +21,9 @@
 <p align="center">
   <a href="https://meatbaalzzz.github.io/unlockd/">Website</a> •
   <a href="https://meatbaalzzz.github.io/unlockd/docs/">Guides</a> •
-  <a href="docs/CONTRACT.md">Memory contract</a> •
-  <a href="port-sdk/README.md">Port SDK</a> •
+  <a href="#which-games-work">Games</a> •
+  <a href="#questions">Questions</a> •
+  <a href="#do-you-maintain-a-port">For port developers</a> •
   <a href="CONTRIBUTING.md">Contributing</a> •
   <a href="https://github.com/meatbaalzzz/unlockd/issues/new/choose">Suggest a port</a>
 </p>
@@ -38,6 +39,19 @@ something, a notification appears over the game.
 > against a simulated server so far, and RetroAchievements does not list it among the clients it
 > recognises yet.
 
+## Pick how your achievements pop up
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme/themes.png">
+    <img src=".github/readme/themes.gif" width="100%" alt="The six notification styles playing over pixel art levels: Unlockd, Living room '08, Super 16, Pocket, Cartridge and Arcade.">
+  </picture>
+</p>
+
+Six styles, each one from a different living room: **Unlockd**, **Living room '08**, **Super 16**,
+**Pocket**, **Cartridge** and **Arcade**. You choose the corner, the size, the background, the
+sound and how loud it is. [Play with them on the website](https://meatbaalzzz.github.io/unlockd/#notifications).
+
 ## Install
 
 On Arch Linux, CachyOS and other distributions with pacman:
@@ -51,7 +65,10 @@ makepkg -si
 On other distributions, download the AppImage from the
 [latest release](https://github.com/meatbaalzzz/unlockd/releases/latest). The
 [install guide](https://meatbaalzzz.github.io/unlockd/docs/install/) has the details, and how to
-build it yourself.
+build it yourself. It needs a 64-bit system about as recent as Ubuntu 24.04.
+
+**Not ready to install an alpha?** On GitHub, choose **Watch**, **Custom**, **Releases**, and you
+will hear about the first game that works.
 
 <p align="center">
   <img src="apps/landing/src/assets/docs/en/library.webp" width="100%" alt="The library: a grid of pixel art covers, each with its progress or the one thing it still needs.">
@@ -66,18 +83,19 @@ build it yourself.
 
 <p align="center"><sub>The games in these pictures are invented, and all the art is ours.</sub></p>
 
-## Pick how your achievements pop up
+## Which games work
 
-<p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme/themes.png">
-    <img src=".github/readme/themes.gif" width="100%" alt="The six notification styles playing over pixel art levels: Unlockd, Living room '08, Super 16, Pocket, Cartridge and Arcade.">
-  </picture>
-</p>
+None yet. A game works when its port shares its memory with Unlockd, and that is up to each port.
 
-Six styles, each one from a different living room: **Unlockd**, **Living room '08**, **Super 16**,
-**Pocket**, **Cartridge** and **Arcade**. You choose the corner, the size, the background, the
-sound and how loud it is. [Play with them on the website](https://meatbaalzzz.github.io/unlockd/#notifications).
+| Your game | With Unlockd |
+|---|---|
+| **A SNES port made with snesrecomp** | The [adapter](integrations/snesrecomp/README.md) is written. It still has to be tested inside a real port |
+| **Another recomp** | Its developer can add the [port SDK](port-sdk/README.md) |
+| **A decomp** | Also possible, with more work: the port has to rebuild the console's memory layout |
+| **A port with its own RetroAchievements login** | You do not need Unlockd for that one. Sign in inside the game |
+
+Is yours missing? [Suggest it](https://github.com/meatbaalzzz/unlockd/issues/new/choose), with a link
+to the port and to its achievement set.
 
 ## How it works
 
@@ -137,8 +155,48 @@ unlockd_port_close(unlockd);         /* on exit */
 ```
 
 When Unlockd is not running, publishing a frame costs one atomic store. Start with the
-[port SDK](port-sdk/README.md), or [ask for support](https://github.com/meatbaalzzz/unlockd/issues/new/choose)
-in a port you play.
+[port SDK](port-sdk/README.md) and the
+[step by step guide](https://meatbaalzzz.github.io/unlockd/docs/add-support/).
+
+You can also build RetroAchievements into the port yourself. Their
+[guide for recomps and decomps](https://docs.retroachievements.org/general/recomps-and-decomps)
+explains how. This is the difference:
+
+| | Through Unlockd | Built into the port |
+|---|---|---|
+| **You write** | The memory of the console, once per frame | The same, plus login, network, badges, notifications and settings |
+| **You keep up to date** | One header | rcheevos and everything around it |
+| **Your players** | Install Unlockd and sign in once, for every port that uses it | Install nothing else, and sign in to each port |
+| **Systems** | Linux only | Any |
+
+If your players are mostly on Windows, build it in. If you want achievements on Linux without
+looking after a client, use Unlockd.
+
+**Would you like us to write the change?**
+[Open an issue](https://github.com/meatbaalzzz/unlockd/issues/new/choose) and say that you maintain the
+port. If it fits, we prepare the pull request and you decide whether to merge it.
+
+## Questions
+
+**Can I earn achievements today?** Not in a released game. You can connect your account, see your
+profile, prepare your library and try the notifications.
+
+**Does RetroAchievements allow this?** Its
+[public rules](https://docs.retroachievements.org/general/recomps-and-decomps) let recomps, decomps and
+unofficial ports use existing sets in casual mode. We also asked about a separate app like this one
+before building it, and [the rules above](#playing-fair) are the result. Unlockd is not an official
+RetroAchievements app.
+
+**What is the "Unknown Emulator" warning?** RetroAchievements shows it for any client that it has not
+registered yet, and Unlockd is one of them.
+
+**Why only casual?** RetroAchievements does not accept hardcore unlocks from recomps or decomps.
+
+**Why does it ask for my ROM?** To know which achievements belong to your game. Unlockd reads the file
+to work out its fingerprint. It never uploads, copies or changes it.
+
+**Steam Deck? Windows?** Linux only. Nobody has tested it on a Steam Deck yet, so consider that
+unknown.
 
 ## Try it without an account
 
