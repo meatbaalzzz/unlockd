@@ -3,6 +3,7 @@
 //! Locking: `state` is never held while calling the engine, reading ROMs or using the
 //! network. Events are emitted while it is held, so clients see them in order.
 
+mod profile;
 mod quiver_sync;
 mod requests;
 mod roms;
@@ -18,9 +19,11 @@ use std::time::{Duration, Instant, SystemTime};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use unlockd_engine::web::{Web, WebKey};
 use unlockd_engine::{Credentials, Engine, EngineConfig, SessionInfo};
 use unlockd_types::{Account, Game, ServerState, Session, Settings};
 
+use self::profile::{AchievementParams, CommentParams, Fresh, SetParams, UnlockParams};
 use self::requests::LoginParams;
 use crate::error::{ApiError, ApiResult, Code};
 use crate::library::{Library, PortKey, StoredGame};
@@ -40,9 +43,17 @@ struct SavedLogin {
     username: String,
     token: String,
     account: Account,
+    /// Files from before there was one, and players without one, do not have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    web_key: Option<WebKey>,
 }
 
 impl SavedLogin {
+    /// What clients may know: that there is a key.
+    fn refresh_web_api(&mut self) {
+        self.account.web_api = self.web_key.is_some();
+    }
+
     fn credentials(&self) -> Credentials {
         Credentials {
             username: self.username.clone(),
@@ -142,6 +153,10 @@ pub struct App {
     state: Mutex<State>,
     /// `None` before start-up has finished and once the daemon is stopping.
     engine: Mutex<Option<Arc<Engine>>>,
+    /// Apart from the engine, so that nothing a game needs ever waits for it.
+    web: Web,
+    /// Unlocks (game and achievement) the server may not have had when `web` last asked.
+    unsettled: Mutex<Vec<(Option<u32>, u32)>>,
     overlay: Overlay,
     watcher: OnceLock<Watcher>,
     checker: Mutex<Checker>,
@@ -163,9 +178,13 @@ pub fn run() -> io::Result<()> {
     let mut warnings = Vec::new();
     let mut settings: Settings = store::load(&paths.settings(), &mut warnings)?.unwrap_or_default();
     settings.overlay.clamp();
+    let mut login: Option<SavedLogin> = store::load_secret(&paths.credentials(), &mut warnings)?;
+    if let Some(login) = &mut login {
+        login.refresh_web_api();
+    }
     let state = State {
         library: store::load(&paths.library(), &mut warnings)?.unwrap_or_default(),
-        login: store::load_secret(&paths.credentials(), &mut warnings)?,
+        login,
         server: ServerState::Unknown,
         sessions: BTreeMap::new(),
         last_session: HashMap::new(),
@@ -181,6 +200,12 @@ pub fn run() -> io::Result<()> {
         state.settings.overlay.enabled,
     )?;
     let credentials = state.login.as_ref().map(SavedLogin::credentials);
+    let host = std::env::var("UNLOCKD_RA_HOST")
+        .ok()
+        .filter(|h| !h.is_empty());
+    let user_agent = format!("Unlockd/{VERSION}");
+    let engine_error = |e| io::Error::other(format!("cannot start the engine: {e}"));
+    let web = Web::new(host.as_deref(), &user_agent).map_err(engine_error)?;
     let app = Arc::new_cyclic(|this| App {
         this: this.clone(),
         paths,
@@ -188,6 +213,8 @@ pub fn run() -> io::Result<()> {
         hub,
         state: Mutex::new(state),
         engine: Mutex::default(),
+        web,
+        unsettled: Mutex::default(),
         overlay,
         watcher: OnceLock::new(),
         checker: Mutex::default(),
@@ -200,10 +227,8 @@ pub fn run() -> io::Result<()> {
     let engine = Engine::start(
         EngineConfig {
             ports_dir: app.paths.ports(),
-            host: std::env::var("UNLOCKD_RA_HOST")
-                .ok()
-                .filter(|h| !h.is_empty()),
-            user_agent: format!("Unlockd/{VERSION}"),
+            host,
+            user_agent,
             credentials,
             resolve_rom: Arc::new(move |port| {
                 let app = resolver.upgrade()?;
@@ -212,7 +237,7 @@ pub fn run() -> io::Result<()> {
         },
         events_tx,
     )
-    .map_err(|e| io::Error::other(format!("cannot start the engine: {e}")))?;
+    .map_err(engine_error)?;
     *lock(&app.engine) = Some(Arc::new(engine));
 
     let (done_tx, done_rx) = sync_channel::<()>(1);
@@ -300,12 +325,23 @@ impl Handler for App {
             }
             "account.login" => to_value(self.login(LoginParams::new(p)?)?),
             "account.logout" => self.logout().map(|()| Value::Null),
+            "account.set_web_key" => to_value(self.set_web_key(profile::key(p)?)?),
+            "profile.get" => to_value(self.profile(params::<Fresh>(p)?)?),
+            "profile.games" => to_value(self.profile_games(params::<Fresh>(p)?)?),
+            "profile.unlocks" => to_value(self.unlocks(params::<UnlockParams>(p)?)?),
+            "ra.set" => to_value(self.ra_set(params::<SetParams>(p)?)?),
+            "achievement.detail" => to_value(self.detail(params::<AchievementParams>(p)?)?),
+            "achievement.comments" => to_value(self.comments(params::<CommentParams>(p)?)?),
+            "achievement.week" => to_value(self.week(params::<Fresh>(p)?)?),
             "library.list" => to_value(lock(&self.state).games()),
             "library.add" => to_value(self.add(params(p)?)?),
             "library.link_rom" => to_value(self.link_rom(params(p)?)?),
             "library.remove" => self.remove(&params::<Id>(p)?.id).map(|()| Value::Null),
             "library.launch" => self.launch(&params::<Id>(p)?.id).map(|()| Value::Null),
-            "game.achievements" => to_value(self.achievements(&params::<Id>(p)?.id)?),
+            "game.achievements" => {
+                let Fresh { fresh } = params(p.clone())?;
+                to_value(self.achievements(&params::<Id>(p)?.id, fresh)?)
+            }
             "quiver.detect" => to_value(self.detect_quiver(params(p)?)),
             "quiver.import" => to_value(self.import_quiver(params(p)?)?),
             "settings.get" => to_value(&lock(&self.state).settings),

@@ -64,6 +64,10 @@ impl Response {
         self.body.push(0);
     }
 
+    pub fn bytes(&self) -> &[u8] {
+        &self.body[..self.body.len() - 1]
+    }
+
     pub fn is_json(&self) -> bool {
         self.body.starts_with(b"{")
     }
@@ -197,6 +201,7 @@ unsafe fn achievement(a: &sys::unl_achievement) -> Achievement {
         unlocked_at: (a.unlock_time > 0).then(|| a.unlock_time.saturating_mul(1000)),
         // rcheevos reports 100 when the server sent no rarity.
         rarity: (a.rarity < 100.0).then_some(a.rarity),
+        unlocks: None,
         kind: match a.kind {
             1 => Some(AchievementType::Missable),
             2 => Some(AchievementType::Progression),

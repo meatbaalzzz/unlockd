@@ -7,6 +7,7 @@ mod port;
 mod rc;
 mod session;
 mod supervisor;
+pub mod web;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -279,6 +280,7 @@ impl Engine {
                 avatar_url: user.avatar_url,
                 points: user.score,
                 softcore_points: user.score_softcore,
+                web_api: false,
             },
             Credentials {
                 username: user.username,
@@ -335,6 +337,9 @@ impl Engine {
             total_points,
             earned_points,
             unlocked,
+            players: None,
+            median_beat: None,
+            median_complete: None,
         })
     }
 

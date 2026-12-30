@@ -157,6 +157,12 @@ impl World {
         (rom, hash)
     }
 
+    /// Twelve games, and a player who has been at them for months.
+    fn collection(&self) {
+        self.server.set_games(mock::collection());
+        self.server.fill();
+    }
+
     /// A native game: a script in its own folder that runs the demo port.
     fn demo_game(&self, args: &str) -> PathBuf {
         fs::create_dir_all(self.path("game")).unwrap();
@@ -253,6 +259,11 @@ impl Client {
     fn login(&mut self) {
         let p = json!({"username": mock::USERNAME, "password": mock::PASSWORD});
         self.ok("account.login", p);
+    }
+
+    fn web_key(&mut self) -> Value {
+        self.login();
+        self.ok("account.set_web_key", json!({"key": mock::WEB_KEY}))
     }
 
     /// The data of the next event of this name that satisfies `wanted`.
@@ -1087,6 +1098,599 @@ fn a_preview_needs_no_session_and_accepts_changes() {
 }
 
 #[test]
+fn the_web_key_is_checked_kept_apart_and_forgotten() {
+    let mut w = World::new("web-key");
+    w.start();
+    let mut c = w.client();
+    c.ok("events.subscribe", json!({}));
+    let mut said = String::new();
+    let mut ask = |c: &mut Client, method: &str, p: Value| {
+        let v = c.request(method, p);
+        said += &v.to_string();
+        v
+    };
+    let good = json!({"key": mock::WEB_KEY});
+    let v = ask(&mut c, "account.set_web_key", good.clone());
+    assert_eq!(v["error"]["code"], "not_logged_in");
+    c.login();
+    let v = ask(&mut c, "profile.get", json!({}));
+    assert_eq!(v["error"]["code"], "no_web_key");
+    for (key, code) in [
+        (json!("wrong-key-123"), "auth_failed"),
+        (json!("two wrong-key-123"), "bad_request"),
+        (json!("  "), "bad_request"),
+        (json!(["wrong-key-123"]), "bad_request"),
+    ] {
+        let v = ask(&mut c, "account.set_web_key", json!({"key": key}));
+        assert_eq!(v["error"]["code"], code, "{key}");
+    }
+    let v = ask(&mut c, "account.set_web_key", json!({}));
+    assert_eq!(v["error"]["code"], "bad_request");
+    let v = ask(&mut c, "daemon.status", json!({}));
+    assert_eq!(v["result"]["account"]["web_api"], false);
+
+    // Pasted with a line end.
+    let pasted = json!({"key": format!("{}\n", mock::WEB_KEY)});
+    let v = ask(&mut c, "account.set_web_key", pasted);
+    assert_eq!(v["result"]["web_api"], true);
+    c.event("account.changed", |a| a["web_api"] == true);
+    let file = w.path("data/credentials.json");
+    let mode = fs::metadata(&file).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    assert_eq!(w.json("data/credentials.json")["web_key"], mock::WEB_KEY);
+    let agent = &w.server.calls("GetUserProfile")[0].user_agent;
+    assert!(agent.starts_with("Unlockd/"), "{agent}");
+
+    // Errors have fixed texts, whatever the server or the network says.
+    let echo = format!("{{\"message\": \"{} is not valid\"}}", mock::WEB_KEY);
+    for (status, code) in [(401, "auth_failed"), (403, "auth_failed"), (500, "network")] {
+        for call in ["GetUserProfile", "GetUserSummary"] {
+            w.server.set_answer(call, status, &echo);
+        }
+        let v = ask(&mut c, "profile.get", json!({"fresh": true}));
+        assert_eq!(v["error"]["code"], code);
+    }
+    w.server.set_online(false);
+    let v = ask(&mut c, "profile.games", json!({}));
+    assert_eq!(v["error"]["code"], "network");
+    w.server.set_online(true);
+    w.server.clear_answers();
+
+    // It survives a restart, the check of the token and logging in again.
+    w.stop();
+    w.start();
+    let mut c = w.client();
+    c.ok("events.subscribe", json!({}));
+    wait_for("the login check", || w.server.calls("login2").len() == 2);
+    c.login();
+    let v = ask(&mut c, "daemon.status", json!({}));
+    assert_eq!(v["result"]["account"]["web_api"], true);
+    assert!(c.ok("profile.games", json!({})).is_array());
+
+    let v = ask(&mut c, "account.set_web_key", json!({"key": null}));
+    assert_eq!(v["result"]["web_api"], false);
+    assert!(w.json("data/credentials.json").get("web_key").is_none());
+    let v = ask(&mut c, "profile.games", json!({}));
+    assert_eq!(v["error"]["code"], "no_web_key");
+
+    let v = c.web_key();
+    said += &v.to_string();
+    c.ok("account.logout", json!({}));
+    assert!(!file.exists());
+    c.login();
+    let v = c.ok("daemon.status", json!({}));
+    assert_eq!(v["account"]["web_api"], false);
+    w.stop();
+
+    said += &w.read("log");
+    said += &json!(c.events).to_string();
+    for secret in [mock::WEB_KEY, "wrong-key-123"] {
+        assert!(!said.contains(secret), "{secret} got out: {said}");
+    }
+}
+
+#[test]
+fn a_login_from_before_web_keys_still_works() {
+    let mut w = World::new("old-login");
+    fs::create_dir_all(w.path("data")).unwrap();
+    let old = json!({"username": "demo", "token": mock::TOKEN, "account": {
+        "username": "demo", "display_name": "demo", "avatar_url": null, "points": 1, "softcore_points": 2}});
+    fs::write(w.path("data/credentials.json"), old.to_string()).unwrap();
+    w.start();
+    let account = w.client().ok("daemon.status", json!({}))["account"].clone();
+    assert_eq!(
+        (&account["username"], &account["web_api"]),
+        (&json!("demo"), &json!(false))
+    );
+}
+
+#[test]
+fn the_profile_is_read_however_the_server_spells_it() {
+    let mut w = World::new("spelling");
+    w.start();
+    let mut c = w.client();
+    c.web_key();
+    let summary = r#"{"user": "demo", "UserPic": "/UserPic/demo.png", "MemberSince": "2016-01-02 00:43:04",
+        "RichPresenceMsg": null, "TotalPoints": "1200", "totalSoftcorePoints": 34, "TotalTruePoints": "2500.0",
+        "Motto": 7, "Rank": "12", "TotalRanked": 900, "LastGame": [], "LastGameID": "9001", "Awarded": {"x": [1]}}"#;
+    w.server.set_answer("GetUserSummary", 200, summary);
+    let url = w.server.url();
+    assert_eq!(
+        c.ok("profile.get", json!({})),
+        json!({"username": "demo", "avatar_url": format!("{url}/UserPic/demo.png"), "motto": "7",
+            "member_since": 1_451_695_384_000_i64, "softcore_points": 34, "points": 1200, "true_points": 2500,
+            "rank": {"position": 12, "of": 900}, "rich_presence": null,
+            "last_game": {"game_id": 9001, "title": "Demo Quest", "icon_url": format!("{url}/Images/9001.png")}})
+    );
+
+    // The summary is known to be slow. The profile alone lacks the rank.
+    w.server.set_answer("GetUserSummary", 504, "<html>");
+    let p = c.ok("profile.get", json!({"fresh": true}));
+    assert_eq!((&p["username"], &p["rank"]), (&json!("demo"), &Value::Null));
+    assert_eq!(p["member_since"], 1_707_557_400_000_i64);
+
+    let progress = r#"{"Count": "2", "total": "2", "Results": [
+        {"GameID": "5", "Title": "Older", "ImageIcon": "/Images/5.png", "ConsoleID": 3, "ConsoleName": "SNES/Super Famicom",
+         "MaxPossible": "10", "NumAwarded": "4", "NumAwardedHardcore": 0, "MostRecentAwardedDate": "2023-10-27T02:52:34+00:00",
+         "HighestAwardKind": "beaten-softcore", "HighestAwardDate": "2023-10-27T04:52:34+02:00"},
+        {"gameId": 6, "title": "Newer", "imageIcon": null, "consoleId": 999, "consoleName": "New/Thing", "maxPossible": 3,
+         "numAwarded": 3, "numAwardedHardcore": "3", "mostRecentAwardedDate": "2024-02-29T00:00:00.000000Z",
+         "highestAwardKind": "something-new", "highestAwardDate": "0000-00-00 00:00:00"}]}"#;
+    w.server
+        .set_answer("GetUserCompletionProgress", 200, progress);
+    assert_eq!(
+        c.ok("profile.games", json!({})),
+        json!([
+            {"ra": {"game_id": 6, "title": "Newer", "icon_url": null}, "console": {"id": 999, "name": "New/Thing"},
+             "total": 3, "unlocked": 3, "unlocked_hardcore": 3, "last_unlock_at": 1_709_164_800_000_i64,
+             "award": null, "award_at": null},
+            {"ra": {"game_id": 5, "title": "Older", "icon_url": format!("{url}/Images/5.png")},
+             "console": {"id": 3, "name": "Super Nintendo"}, "total": 10, "unlocked": 4, "unlocked_hardcore": 0,
+             "last_unlock_at": 1_698_375_154_000_i64, "award": "beaten-softcore", "award_at": 1_698_375_154_000_i64},
+        ])
+    );
+    for nothing in ["[]", "null", "{\"Results\": []}"] {
+        w.server
+            .set_answer("GetUserCompletionProgress", 200, nothing);
+        assert_eq!(c.ok("profile.games", json!({"fresh": true})), json!([]));
+    }
+}
+
+#[test]
+fn games_and_achievements_are_shown_without_their_logic() {
+    let mut w = World::new("details");
+    w.collection();
+    w.start();
+    let mut c = w.client();
+    c.web_key();
+    let url = w.server.url();
+    let mut said = Vec::new();
+
+    let games = c.ok("profile.games", json!({}));
+    let titles: Vec<_> = games
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|g| &g["ra"]["title"])
+        .collect();
+    assert_eq!(titles.len(), 9, "those with an unlock");
+    assert_eq!(titles[0], "Lantern of Ossel");
+    let award = |title: &str| {
+        let game = games
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|g| g["ra"]["title"] == title);
+        game.unwrap()["award"].clone()
+    };
+    assert_eq!(award("Copper Canyon Rally"), "completed");
+    assert_eq!(award("Moth Kingdom"), "mastered");
+    assert_eq!(award("Gravel Saints"), Value::Null);
+
+    let set = c.ok("ra.set", json!({"game_id": 9002}));
+    assert_eq!(set["ra"]["icon_url"], format!("{url}/Images/9002.png"));
+    assert_eq!(
+        (&set["unlocked"], &set["players"]),
+        (&json!(15), &json!(18_420))
+    );
+    // 24 achievements, 1100 and 2700 seconds each in the mock.
+    assert_eq!(
+        (&set["median_beat"], &set["median_complete"]),
+        (&json!(26_400), &json!(64_800))
+    );
+    let first = &set["achievements"][0];
+    assert_eq!(first["title"], "First Light");
+    assert_eq!(first["type"], "progression");
+    assert_eq!(first["unlocks"], 17_683, "96 % of the players");
+    assert!((first["rarity"].as_f64().unwrap() - 96.0).abs() < 0.01);
+    assert!(first["unlocked_at"].as_i64().unwrap() > 1_700_000_000_000);
+    assert_eq!(
+        first["badge_locked_url"],
+        format!("{url}/Badge/900200_lock.png")
+    );
+    assert_eq!(set["achievements"][23]["unlocked"], false);
+    said.push(set);
+    let empty = c.ok("ra.set", json!({"game_id": 9012}));
+    assert_eq!(empty["achievements"], json!([]));
+    assert_eq!(c.error("ra.set", json!({"game_id": 4})), "not_found");
+    assert_eq!(c.error("ra.set", json!({})), "bad_request");
+
+    let d = c.ok("achievement.detail", json!({"id": 900_200}));
+    assert_eq!((&d["id"], &d["author"]), (&json!(900_200), &json!("Mock")));
+    assert_eq!(d["ra"]["icon_url"], format!("{url}/Images/9002.png"));
+    assert_eq!(
+        (&d["unlocks"], &d["players"]),
+        (&json!(17_683), &json!(18_420))
+    );
+    assert_eq!(d["created_at"], 1_707_557_400_000_i64);
+    let recent = d["recent"].as_array().unwrap();
+    assert_eq!(recent.len(), 12);
+    assert!(recent.is_sorted_by_key(|u| -u["at"].as_i64().unwrap()));
+    let user = recent[0]["user"].as_str().unwrap();
+    assert_eq!(recent[0]["avatar_url"], format!("{url}/UserPic/{user}.png"));
+    assert_eq!(c.error("achievement.detail", json!({"id": 1})), "not_found");
+    said.push(d);
+
+    // 45 comments by people and one by the site, the oldest.
+    let (mut offset, mut talk) = (json!(0), Vec::new());
+    while !offset.is_null() {
+        let page = c.ok(
+            "achievement.comments",
+            json!({"id": 900_204, "offset": offset}),
+        );
+        offset = page["next"].clone();
+        let page = page["comments"].as_array().unwrap().clone();
+        assert!((1..=20).contains(&page.len()));
+        talk.extend(page);
+    }
+    assert_eq!(talk.len(), 45);
+    assert!(talk.is_sorted_by_key(|c| -c["at"].as_i64().unwrap()));
+    assert!(talk.iter().all(|c| c["user"] != "Server"));
+    let markup = "<b>Bold</b> of you to put this here & not warn anybody.";
+    assert!(
+        talk.iter().any(|c| c["text"] == markup),
+        "passed on as it is"
+    );
+    let none = c.ok("achievement.comments", json!({"id": 900_201}));
+    assert_eq!(none, json!({"comments": [], "total": 0, "next": null}));
+    let long = json!({"Total": 2, "Results": [
+        {"User": "a", "Submitted": "2024-07-31T11:22:23.000000Z", "CommentText": "é".repeat(9000)},
+        {"user": "Server", "submitted": "2024-07-30T11:22:23Z", "commentText": "x"}]});
+    w.server.set_answer("GetComments", 200, &long.to_string());
+    let page = c.ok("achievement.comments", json!({"id": 900_202}));
+    assert_eq!(page["total"], 1);
+    assert_eq!(page["comments"][0]["at"], 1_722_424_943_000_i64);
+    assert_eq!(
+        page["comments"][0]["text"]
+            .as_str()
+            .unwrap()
+            .chars()
+            .count(),
+        2001
+    );
+
+    let week = c.ok("achievement.week", json!({}));
+    assert_eq!(week["achievement"]["id"], mock::WEEKLY);
+    assert_eq!(week["ra"]["title"], "The Clockwork Orchard");
+    assert_eq!(week["console_name"], "Nintendo 64");
+    assert!(week["starts_at"].as_i64().unwrap() > 1_700_000_000_000);
+    let badge = format!("{url}/Badge/{}.png", mock::WEEKLY);
+    assert_eq!(week["achievement"]["badge_url"], badge);
+    assert!(week["achievement"]["unlocks"].is_u64());
+    said.push(week);
+    w.server.set_answer(
+        "GetAchievementOfTheWeek",
+        200,
+        r#"{"Achievement": {"ID": null}, "StartAt": null}"#,
+    );
+    assert_eq!(
+        c.ok("achievement.week", json!({"fresh": true})),
+        Value::Null
+    );
+
+    said.push(c.ok("profile.unlocks", json!({})));
+    let said = json!(said).to_string() + &w.read("log") + &w.read("data/credentials.json");
+    for logic in ["0xH", "MemAddr", "memaddr", "@Number"] {
+        assert!(!said.contains(logic), "{logic} got out");
+    }
+}
+
+/// Every page of unlocks, checking that each one follows the last.
+fn all_unlocks(w: &World, c: &mut Client) -> Vec<Value> {
+    let (mut before, mut all) = (json!(null), Vec::<Value>::new());
+    loop {
+        let asked = w.server.requests().len();
+        let page = c.ok("profile.unlocks", json!({"before": before}));
+        assert!(w.server.requests().len() - asked <= 17, "too many requests");
+        let unlocks = page["unlocks"].as_array().unwrap();
+        if let Some(before) = before.as_i64() {
+            assert!(unlocks.iter().all(|u| u["at"].as_i64().unwrap() < before));
+        }
+        all.extend(unlocks.iter().cloned());
+        assert!(all.is_sorted_by_key(|u| -u["at"].as_i64().unwrap()));
+        if page["next"].is_null() {
+            return all;
+        }
+        assert!(before.is_null() || page["next"].as_i64() < before.as_i64());
+        before = page["next"].clone();
+    }
+}
+
+#[test]
+fn unlocks_are_paged_back_to_the_first_one() {
+    let mut w = World::new("unlocks");
+    w.collection();
+    w.start();
+    let mut c = w.client();
+    c.web_key();
+    let all = all_unlocks(&w, &mut c);
+    let ids: std::collections::HashSet<_> = all
+        .iter()
+        .map(|u| u["achievement"]["id"].as_u64().unwrap() as u32)
+        .collect();
+    assert_eq!(ids, w.server.unlocked().into_iter().collect());
+    let latest = &all[0];
+    assert_eq!(latest["ra"]["title"], "Lantern of Ossel");
+    assert_eq!(latest["console_name"], "Super Nintendo");
+    assert_eq!(latest["achievement"]["unlocked"], true);
+    assert_eq!(latest["achievement"]["unlocked_at"], latest["at"]);
+    assert!(all.iter().any(|u| u["hardcore"] == true));
+    let rarity: Vec<_> = all
+        .iter()
+        .map(|u| u["achievement"]["rarity"].as_f64().unwrap())
+        .collect();
+    for (low, high) in [
+        (0.0, 1.0),
+        (1.0, 5.0),
+        (5.0, 20.0),
+        (20.0, 50.0),
+        (50.0, 100.0),
+    ] {
+        assert!(
+            rarity.iter().any(|r| (low..high).contains(r)),
+            "{low} to {high} %"
+        );
+    }
+
+    // Without the numbers of a game, its unlocks still show.
+    w.server.set_answer("GetGameProgression", 500, "");
+    c.ok("account.set_web_key", json!({"key": mock::WEB_KEY}));
+    let asked = w.server.calls("GetGameProgression").len();
+    let page = c.ok("profile.unlocks", json!({}));
+    assert_eq!(page["unlocks"][0]["achievement"]["rarity"], Value::Null);
+    assert_eq!(
+        w.server.calls("GetGameProgression").len(),
+        asked + 1,
+        "gave up after one"
+    );
+}
+
+#[test]
+fn unlocks_in_both_modes_count_once_and_full_answers_are_split() {
+    let mut w = World::new("busy-month");
+    let mut game = mock::demo_game();
+    let model = game.achievements[1].clone();
+    game.achievements = (1..=640)
+        .map(|id| mock::MockAchievement {
+            id,
+            ..model.clone()
+        })
+        .collect();
+    w.server.set_games(vec![game]);
+    let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
+    // One every hour. The server answers with 500 at most, and some come twice.
+    for id in 1..=640_u32 {
+        let when = now - 3600 * u64::from(id);
+        w.server.unlock_at(id, when, false);
+        if id % 4 == 0 {
+            w.server.unlock_at(id, when, true);
+        }
+    }
+    w.start();
+    let mut c = w.client();
+    c.web_key();
+    let all = all_unlocks(&w, &mut c);
+    let ids: Vec<_> = all
+        .iter()
+        .map(|u| u["achievement"]["id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        (1..=640).collect::<Vec<_>>(),
+        "the latest first, each one once"
+    );
+    assert_eq!(all.iter().filter(|u| u["hardcore"] == true).count(), 160);
+}
+
+#[test]
+fn web_answers_are_kept_until_something_changes_them() {
+    let mut w = World::new("web-cache");
+    w.start();
+    let mut c = w.client();
+    c.ok("events.subscribe", json!({}));
+    c.web_key();
+    let asked = |w: &World| {
+        [
+            "GetUserSummary",
+            "GetGameInfoAndUserProgress",
+            "GetGameProgression",
+            "GetComments",
+        ]
+        .map(|call| w.server.calls(call).len())
+    };
+    let ask = |c: &mut Client, fresh: bool| {
+        c.ok("profile.get", json!({"fresh": fresh}));
+        c.ok("achievement.comments", json!({"id": 101, "fresh": fresh}));
+        c.ok("ra.set", json!({"game_id": 9001, "fresh": fresh}))
+    };
+    ask(&mut c, false);
+    ask(&mut c, false);
+    assert_eq!(asked(&w), [1, 1, 1, 1]);
+    ask(&mut c, true);
+    assert_eq!(asked(&w), [2, 2, 1, 2], "medians hardly change");
+
+    // The award takes a while to arrive. An answer from before it must not stay.
+    w.server
+        .set_call_delay("awardachievement", Duration::from_secs(2));
+    let mut port = w
+        .command(demo_port().to_str().unwrap())
+        .args(["--wait", "5", "--fps", "120", "--frames", "120"])
+        .spawn()
+        .unwrap();
+    let u = c.event("achievement.unlocked", |_| true);
+    assert_eq!(u["achievement"]["id"], 101);
+    assert_eq!(ask(&mut c, false)["unlocked"], 0, "not there yet");
+    port.wait().unwrap();
+    wait_for("the award", || w.server.unlocked() == [101]);
+    c.event("session.ended", |_| true);
+    wait_for("the new answer", || ask(&mut c, false)["unlocked"] == 1);
+    let settled = asked(&w);
+    assert_eq!(settled[3], 2, "an unlock changes no comments");
+    ask(&mut c, false);
+    assert_eq!(asked(&w), settled);
+
+    // Another key, or the same one again, starts over.
+    c.ok("account.set_web_key", json!({"key": mock::WEB_KEY}));
+    ask(&mut c, false);
+    assert_eq!(asked(&w), settled.map(|n| n + 1));
+}
+
+#[test]
+fn the_web_api_is_asked_one_question_at_a_time() {
+    let mut w = World::new("web-lane");
+    w.collection();
+    w.start();
+    w.client().web_key();
+    w.server
+        .set_call_delay("GetGameInfoAndUserProgress", Duration::from_millis(150));
+    std::thread::scope(|s| {
+        for id in [9002, 9003, 9004, 9005, 9002, 9003] {
+            let mut c = w.client();
+            s.spawn(move || c.ok("ra.set", json!({"game_id": id})));
+        }
+    });
+    assert_eq!(w.server.web_overlap(), 1);
+    let sent = w.server.calls("GetGameInfoAndUserProgress").len();
+    assert_eq!(sent, 4, "those who ask the same share the answer");
+    let web = |r: &mock::MockRequest| r.params.contains_key("y");
+    let times: Vec<_> = w
+        .server
+        .requests()
+        .into_iter()
+        .filter(web)
+        .map(|r| r.at)
+        .collect();
+    assert!(
+        times
+            .windows(2)
+            .all(|t| t[1] - t[0] >= Duration::from_millis(200))
+    );
+
+    // Told to slow down, it waits as long as it was asked to.
+    let mut c = w.client();
+    w.server.throttle(1, 1);
+    let start = Instant::now();
+    c.ok("achievement.detail", json!({"id": 900_200}));
+    assert!(start.elapsed() >= Duration::from_secs(1));
+    // Too long for a person: an answer at once, and peace for the server.
+    w.server.throttle(1, 3600);
+    let start = Instant::now();
+    assert_eq!(
+        c.error("achievement.detail", json!({"id": 900_201})),
+        "network"
+    );
+    let sent = w.server.requests().len();
+    assert_eq!(
+        c.error("achievement.detail", json!({"id": 900_201})),
+        "network"
+    );
+    assert!(start.elapsed() < Duration::from_secs(2));
+    assert_eq!(w.server.requests().len(), sent);
+    c.ok("ra.set", json!({"game_id": 9002}));
+}
+
+#[test]
+fn a_slow_web_api_holds_up_neither_games_nor_other_clients() {
+    let mut w = World::new("web-slow");
+    w.start();
+    let mut c = w.client();
+    c.ok("events.subscribe", json!({}));
+    c.web_key();
+    w.server
+        .set_call_delay("GetUserSummary", Duration::from_secs(20));
+    let mut waiting = w.client();
+    waiting
+        .stream
+        .get_mut()
+        .write_all(b"{\"id\": 1, \"method\": \"profile.get\"}\n")
+        .unwrap();
+    wait_for("the question", || {
+        w.server.calls("GetUserSummary").len() == 1
+    });
+    let start = Instant::now();
+    c.ok("daemon.status", json!({}));
+    c.ok("settings.set", json!({"onboarded": true}));
+    assert!(start.elapsed() < Duration::from_secs(1));
+    let mut port = w
+        .command(demo_port().to_str().unwrap())
+        .args(["--wait", "5", "--fps", "120", "--frames", "120"])
+        .spawn()
+        .unwrap();
+    c.event("achievement.unlocked", |_| true);
+    wait_for("the award", || !w.server.unlocked().is_empty());
+    port.wait().unwrap();
+    let start = Instant::now();
+    w.stop();
+    assert!(start.elapsed() < Duration::from_secs(8));
+}
+
+#[test]
+fn the_web_api_adds_to_the_achievements_of_a_game() {
+    let mut w = World::new("enriched");
+    let (rom, _) = w.known_rom();
+    w.server.unlock_at(102, 1_720_000_000, false);
+    w.start();
+    let mut c = w.client();
+    c.login();
+    let id = c.ok("library.add", json!({"name": "Quest", "rom": rom}))["id"].clone();
+    let plain = c.ok("game.achievements", json!({"id": id}));
+    assert_eq!(plain["achievements"][1]["unlocked"], true);
+    assert_eq!(plain["achievements"][1]["unlocked_at"], Value::Null);
+    assert_eq!(plain["median_beat"], Value::Null);
+    assert!(
+        !w.server
+            .requests()
+            .iter()
+            .any(|r| r.params.contains_key("y"))
+    );
+
+    c.ok("account.set_web_key", json!({"key": mock::WEB_KEY}));
+    let rich = c.ok("game.achievements", json!({"id": id}));
+    assert_eq!(
+        rich["achievements"][1]["unlocked_at"],
+        1_720_000_000_000_i64
+    );
+    // 72.5 % of 2000.
+    assert_eq!(rich["achievements"][1]["unlocks"], 1450);
+    assert_eq!(rich["achievements"][0]["unlocked_at"], Value::Null);
+    assert_eq!(
+        (
+            &rich["players"],
+            &rich["median_beat"],
+            &rich["median_complete"]
+        ),
+        (&json!(2000), &json!(5500), &json!(13_500))
+    );
+
+    for (status, body) in [(401, "{}"), (500, "<html>"), (200, "[]")] {
+        w.server
+            .set_answer("GetGameInfoAndUserProgress", status, body);
+        let p = json!({"id": id, "fresh": true});
+        assert_eq!(c.ok("game.achievements", p), plain, "{status} {body}");
+    }
+}
+
+#[test]
 fn the_command_line_client_works() {
     let mut w = World::new("ctl");
     let text = |o: &Output| {
@@ -1132,6 +1736,25 @@ fn the_command_line_client_works() {
     assert_eq!(games.as_array().unwrap().len(), 2);
     let o = w.ctl(&["unlink", "Quest Two"], "");
     assert!(o.status.success() && rom.exists());
+    assert!(text(&w.ctl(&["profile"], "")).contains("unlockctl web-key"));
+    let o = w.ctl(&["web-key", mock::WEB_KEY], "");
+    assert_eq!(o.status.code(), Some(2), "keys are refused as arguments");
+    assert!(!text(&o).contains(mock::WEB_KEY));
+    let o = w.ctl(&["web-key"], "nope\n");
+    assert_eq!(o.status.code(), Some(1));
+    assert!(text(&o).contains("rejected"), "{}", text(&o));
+    let o = w.ctl(&["web-key"], &format!("{}\n", mock::WEB_KEY));
+    assert!(o.status.success(), "{}", text(&o));
+    assert!(!text(&o).contains(mock::WEB_KEY));
+    w.server.unlock_at(101, 1_720_000_000, false);
+    let o = w.ctl(&["profile"], "");
+    assert!(text(&o).contains("demo: 5 softcore points"), "{}", text(&o));
+    assert!(text(&o).contains("Demo Quest: 1 of 5"), "{}", text(&o));
+    let o = w.ctl(&["--json", "profile"], "");
+    let profile: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(profile["profile"]["rank"]["position"], 4821);
+    assert_eq!(profile["games"][0]["unlocked"], 1);
+    assert!(text(&w.ctl(&["web-key", "--forget"], "")).contains("forgotten"));
     let o = w.ctl(&["settings", "overlay.theme", "arcade"], "");
     assert!(text(&o).contains("overlay.theme = arcade"), "{}", text(&o));
     let o = w.ctl(&["settings", "overlay.colour", "red"], "");

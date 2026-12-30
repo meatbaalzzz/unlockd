@@ -153,6 +153,14 @@ pub fn by_name(name: &str) -> Option<Console> {
     })
 }
 
+/// Our name for a console the web API calls something like `SNES/Super Famicom`.
+pub fn familiar(name: &str) -> String {
+    name.split('/')
+        .filter_map(by_name)
+        .find(|c| c.id != 0)
+        .map_or_else(|| name.trim().into(), |c| c.name)
+}
+
 /// `None` when the console is not in the table, so nobody can tell.
 pub fn has_sets(console: &Console) -> Option<bool> {
     TABLE
@@ -186,6 +194,13 @@ mod tests {
             assert_eq!(by_name(name).unwrap().id, id, "{name}");
         }
         assert_eq!(by_name("  "), None);
+    }
+
+    #[test]
+    fn double_names_become_one() {
+        assert_eq!(familiar("SNES/Super Famicom"), "Super Nintendo");
+        assert_eq!(familiar("Genesis/Mega Drive"), "Mega Drive");
+        assert_eq!(familiar("Something/New"), "Something/New");
     }
 
     #[test]

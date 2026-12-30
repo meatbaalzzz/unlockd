@@ -7,14 +7,16 @@ license.workspace = true
 
 [features]
 # Fake RetroAchievements server for tests and demos.
-mock = ["dep:serde_json"]
+mock = []
 
 [dependencies]
 libc = "0.2"
 rcheevos-sys = { path = "../rcheevos-sys" }
-serde_json = { version = "1", optional = true }
+serde = "1"
+serde_json = "1"
 unlockd-types = { path = "../unlockd-types" }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
+zeroize = "1"
 
 [dev-dependencies]
 # Turns the feature on for this crate's own tests and examples.

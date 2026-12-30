@@ -59,17 +59,25 @@ impl App {
         let engine = self.engine()?;
         let _one_at_a_time = lock(&self.account);
         let (account, credentials) = engine.login(username, &p.password)?;
-        let login = SavedLogin {
-            username: credentials.username.clone(),
-            token: credentials.token.clone(),
-            account: account.clone(),
-        };
-        {
+        let account = {
             // Together, or points earned right now could write the old login back.
             let mut st = lock(&self.state);
+            // A key belongs to one player, who does not lose it by logging in again.
+            let known = st.login.as_ref();
+            let web_key = known
+                .filter(|l| l.username == credentials.username)
+                .and_then(|l| l.web_key.clone());
+            let mut login = SavedLogin {
+                username: credentials.username.clone(),
+                token: credentials.token.clone(),
+                account,
+                web_key,
+            };
+            login.refresh_web_api();
             store::save(&self.paths.credentials(), &login, 0o600)?;
-            st.login = Some(login);
-        }
+            st.login.insert(login).account.clone()
+        };
+        self.web.forget();
         engine.set_credentials(Some(credentials));
         self.hub.emit("account.changed", &account);
         self.check_roms();
@@ -90,6 +98,7 @@ impl App {
             store::remove_secret(&self.paths.credentials())?;
             st.login.take().is_some()
         };
+        self.web.forget();
         if known {
             engine.set_credentials(None);
             self.hub.emit("account.changed", &Value::Null);
@@ -122,6 +131,7 @@ impl App {
         let Some(login) = &mut st.login else { return };
         let before = login.account.clone();
         change(&mut login.account);
+        login.refresh_web_api();
         if login.account != before {
             if let Err(e) = store::save(&self.paths.credentials(), login, 0o600) {
                 log!("warning: cannot save the account: {e}");
@@ -273,7 +283,7 @@ impl App {
         }
     }
 
-    pub(super) fn achievements(&self, id: &str) -> ApiResult<AchievementSet> {
+    pub(super) fn achievements(&self, id: &str, fresh: bool) -> ApiResult<AchievementSet> {
         let game = lock(&self.state).stored(id)?.clone();
         if lock(&self.state).login.is_none() {
             return Err(ApiError::new(
@@ -303,8 +313,11 @@ impl App {
                 ));
             }
         };
-        let set = engine.fetch_set(game_id)?;
+        let mut set = engine.fetch_set(game_id)?;
+        // Stopping the daemon waits for whoever holds the engine.
+        drop(engine);
         self.learn_ra(&mut lock(&self.state), id, &set.ra);
+        self.add_web_data(&mut set, fresh);
         Ok(set)
     }
 

@@ -13,8 +13,8 @@ use unlockd_daemon::client::{Client, ClientError};
 use unlockd_daemon::error::Code;
 use unlockd_daemon::paths::runtime_dir;
 use unlockd_types::{
-    Account, AchievementSet, Game, QuiverGame, RomStatus, ServerState, Session, SessionState,
-    Status, Support,
+    Account, AchievementSet, Award, Game, Profile, ProfileGame, QuiverGame, RomStatus, ServerState,
+    Session, SessionState, Status, Support,
 };
 
 const HELP: &str = "\
@@ -24,6 +24,9 @@ Account
   status                       Account, running games and server state
   login [USERNAME]             Log in; the password is asked for or read from stdin
   logout                       Forget the saved login
+  web-key [--forget]           Save your web API key, from your settings on
+                               retroachievements.org; asked for or read from stdin
+  profile                      Your points and games (needs the web API key)
 
 Library (GAME is an id or part of a name)
   games                        List your games
@@ -94,6 +97,10 @@ fn main() -> ExitCode {
         Err(Failure::Client(ClientError::Api(e))) if e.code == Code::NotLoggedIn => {
             fail("not logged in. Log in with: unlockctl login", 1)
         }
+        Err(Failure::Client(ClientError::Api(e))) if e.code == Code::NoWebKey => fail(
+            "this needs your web API key. Add it with: unlockctl web-key",
+            1,
+        ),
         Err(Failure::Client(e)) => fail(&e.to_string(), 1),
         Err(Failure::Other(m)) => fail(&m, 1),
     }
@@ -160,6 +167,8 @@ fn run(command: &str, mut args: Vec<String>, json: bool) -> Outcome {
         "status",
         "login",
         "logout",
+        "web-key",
+        "profile",
         "games",
         "add",
         "link",
@@ -188,6 +197,21 @@ fn run(command: &str, mut args: Vec<String>, json: bool) -> Outcome {
         "logout" => {
             positional::<0>(args, "no arguments")?;
             ctl.simple("account.logout", Value::Null, "Logged out.\n")
+        }
+        "web-key" => ctl.web_key(args),
+        "profile" => {
+            positional::<0>(args, "no arguments")?;
+            let profile = ctl.client.call("profile.get", Value::Null)?;
+            let games = ctl.client.call("profile.games", Value::Null)?;
+            if json {
+                print(&format!(
+                    "{:#}\n",
+                    json!({"profile": profile, "games": games})
+                ));
+                return Ok(());
+            }
+            print(&profile_text(&parse(profile)?, &parse::<Vec<_>>(games)?));
+            Ok(())
         }
         "games" => {
             positional::<0>(args, "no arguments")?;
@@ -355,14 +379,7 @@ impl Ctl {
                 "expected only a USERNAME; the password is asked for or read from stdin",
             ));
         }
-        let password = if io::stdin().is_terminal() {
-            eprint!("Password: ");
-            let p = read_hidden();
-            eprintln!();
-            p?
-        } else {
-            read_line()?
-        };
+        let password = read_secret("Password: ")?;
         let p = json!({"username": username, "password": password});
         let v = self.client.call("account.login", p)?;
         self.show(v, |a: Account| {
@@ -371,6 +388,23 @@ impl Ctl {
                 a.display_name, a.softcore_points
             )
         })
+    }
+
+    fn web_key(&mut self, mut args: Vec<String>) -> Outcome {
+        let forget = take_flag(&mut args, "--forget");
+        if !args.is_empty() {
+            return Err(usage("the key is never taken from the command line"));
+        }
+        if forget {
+            let p = json!({"key": null});
+            return self.simple("account.set_web_key", p, "The web API key was forgotten.\n");
+        }
+        let key = read_secret("Web API key: ")?;
+        self.simple(
+            "account.set_web_key",
+            json!({"key": key}),
+            "The web API key was saved.\n",
+        )
     }
 
     fn quiver(&mut self, mut args: Vec<String>) -> Outcome {
@@ -477,6 +511,17 @@ fn read_line() -> io::Result<String> {
     Ok(line.trim_end_matches(['\n', '\r']).to_string())
 }
 
+/// Asks a person, or takes a line from a program.
+fn read_secret(prompt: &str) -> io::Result<String> {
+    if !io::stdin().is_terminal() {
+        return read_line();
+    }
+    eprint!("{prompt}");
+    let secret = read_hidden();
+    eprintln!();
+    secret
+}
+
 /// Reads a line without echo, and restores the terminal even on Ctrl+C.
 fn read_hidden() -> io::Result<String> {
     let stdin = io::stdin();
@@ -575,6 +620,31 @@ fn status_text(s: Status) -> String {
     }
     for s in &s.sessions {
         let _ = writeln!(out, "Playing {}", session_line(s));
+    }
+    out
+}
+
+fn profile_text(p: &Profile, games: &[ProfileGame]) -> String {
+    let mut out = format!(
+        "{}: {} softcore points, {} hardcore points",
+        p.username, p.softcore_points, p.points
+    );
+    if let Some(r) = p.rank {
+        let _ = write!(out, ", hardcore rank {} of {}", r.position, r.of);
+    }
+    out.push('\n');
+    for g in games {
+        let award = match g.award {
+            Some(Award::BeatenSoftcore | Award::BeatenHardcore) => ", beaten",
+            Some(Award::Completed) => ", completed",
+            Some(Award::Mastered) => ", mastered",
+            None => "",
+        };
+        let _ = writeln!(
+            out,
+            "{}: {} of {}{award} ({})",
+            g.ra.title, g.unlocked, g.total, g.console.name
+        );
     }
     out
 }
