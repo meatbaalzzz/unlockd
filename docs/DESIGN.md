@@ -104,6 +104,23 @@ era; they do not copy logos, icons, sounds or names.
 Themes keep their own colours regardless of app appearance. Text must stay legible at 0.3
 opacity over any game: opacity applies to the background only, never to the text.
 
+## Challenges in progress
+
+An achievement you can fail stays in a corner while you are at it, and leaves when you earn it or
+lose it. It is a companion, not an announcement: smaller than a notification, quiet, and still.
+
+- One component, `<ChallengeTray>`, in the six themes. It follows the notification's unless you
+  choose another.
+- Three amounts: the badge, its name, or all of it. By default the name, in the bottom right corner.
+- It slips in and out from its edge. When one leaves, the rest close the gap.
+- In the corner of a notification, it moves aside for as long as that one lasts.
+- Nothing loops, counts or sounds. Losing a challenge is never announced.
+
+## Sound
+
+Every cue is levelled to the same loudness, so that one volume serves all six. **Adaptive sound**
+turns down only the game, by 12 dB, which sounds like about half, and brings it back slowly.
+
 ## Desktop app
 
 - Left rail: Library, Profile, Integrations, Settings, plus the LED with one line of status at the
@@ -127,8 +144,10 @@ opacity over any game: opacity applies to the background only, never to the text
 - **Profile**: who you are on RetroAchievements, the games closest to completion, your rarest
   badges in a showcase, every game and every unlock by day. Needs a web API key, asked for once,
   with an explanation of where it is; without it the page still shows what the token allows.
-- **Settings**: Account (with the web API key), Integrations, Appearance, Notifications (theme picker, live preview
-  on a mock screen, position picker, opacity slider), Language, General, About.
+- **Settings**: Account (with the web API key), Integrations, Appearance, Notifications, Language, General, About.
+- **Notifications** is a studio: the preview on a mock screen is the page, and the options live in a
+  panel on the right that slips in and out without covering it. Three tabs: notification,
+  challenges, sound. Every change shows in the preview at once.
 - Be honest about support. A game whose port does not speak the contract says "This port
   doesn't share its memory yet" and links to how to ask for it. Never imply it works.
 
