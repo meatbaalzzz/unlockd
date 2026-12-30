@@ -8,7 +8,8 @@ let observer: IntersectionObserver | null = null;
 let forget: (() => void) | null = null;
 
 function share(): void {
-  let left = document.hidden || prefersReducedMotion() ? 0 : LIMIT;
+  // While you play, the window may be in sight on another screen. It must not cost the game anything.
+  let left = document.hidden || !document.hasFocus() || prefersReducedMotion() ? 0 : LIMIT;
   for (const [element, visible] of seen) {
     const live = visible && left > 0;
     if (live) left--;
@@ -22,18 +23,23 @@ function start(): void {
     share();
   });
   document.addEventListener("visibilitychange", share);
+  addEventListener("focus", share);
+  addEventListener("blur", share);
   const unsubscribe = onReducedMotionChange(share);
   forget = () => {
     observer?.disconnect();
     observer = null;
     document.removeEventListener("visibilitychange", share);
+    removeEventListener("focus", share);
+    removeEventListener("blur", share);
     unsubscribe();
   };
 }
 
 /**
  * Lets an endless decoration run: `data-live` is on `element` while it is on screen, the window is
- * visible, motion is welcome and fewer than a dozen others are running. The CSS does the rest.
+ * visible and active, motion is welcome and fewer than a dozen others are running. The CSS does the
+ * rest.
  */
 export function loop(element: Element): () => void {
   if (typeof IntersectionObserver === "undefined") return () => {};

@@ -78,7 +78,8 @@ the badge's own grid, never glow, blur or gradients.
 - Each tier has a colour (`--tier-*`), AA against every surface in both appearances. Colour never
   travels alone: the tier is also written.
 - A locked badge shows its tier in words and with a quiet mark, so that rare ones are tempting.
-- Loops run only for what is on screen, at most a dozen at once, and stop when the window is hidden.
+- Loops run only for what is on screen, at most a dozen at once, and stop when the window is
+  hidden or another one is active: while you play, nothing here moves.
 - **Completed**, every achievement of a set, is the top of the pyramid: gold pixel frame on the
   cover, sparkles, and one full celebration the moment it happens.
 - Reward progress, never punish absence: no streaks that break, countdowns, nagging or fake scarcity.
