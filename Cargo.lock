@@ -4056,10 +4056,12 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "rcheevos-sys",
+ "serde",
  "serde_json",
  "unlockd-engine",
  "unlockd-types",
  "ureq",
+ "zeroize",
 ]
 
 [[package]]
