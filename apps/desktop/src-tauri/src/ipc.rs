@@ -14,13 +14,24 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 const QUICK: Duration = Duration::from_secs(10);
-/// Logging in or fetching a set waits for RetroAchievements.
+/// Whatever waits for RetroAchievements. The daemon gives up on the web API after a minute.
 const SLOW: Duration = Duration::from_secs(90);
 
 /// The daemon answers one request at a time per connection, so these get their own.
 const SLOW_METHODS: &[&str] = &[
     "account.login",
     "account.logout",
+    "account.set_web_key",
+    "profile.get",
+    "profile.games",
+    "profile.unlocks",
+    "ra.set",
+    "achievement.detail",
+    "achievement.recent",
+    "achievement.comments",
+    "ra.comments",
+    "ra.masters",
+    "achievement.week",
     "library.add",
     "library.link_rom",
     "game.achievements",

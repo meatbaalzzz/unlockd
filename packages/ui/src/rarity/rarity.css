@@ -1,0 +1,198 @@
+@layer unlockd.tokens, unlockd.base, unlockd.components;
+
+@layer unlockd.components {
+  /* Badge ------------------------------------------------------------------- */
+  /* --u is one pixel of the drawings, a whole number of CSS pixels. */
+  .u-rarity {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    inline-size: var(--size);
+    block-size: var(--size);
+    vertical-align: middle;
+  }
+
+  .u-rarity > .u-badge {
+    display: block;
+  }
+
+  .u-rarity::after {
+    --art: none;
+    --cells: 7;
+    --over: 3;
+    position: absolute;
+    inset: calc(var(--u) * var(--over) * -1);
+    border: calc(var(--u) * var(--cells)) solid transparent;
+    border-image: var(--art) calc(var(--cells) * 8) / calc(var(--u) * var(--cells)) stretch;
+    pointer-events: none;
+  }
+
+  .u-rarity:is([data-tier="uncommon"], [data-tier="rare"], [data-tier="epic"], [data-tier="legendary"])::after {
+    content: "";
+  }
+
+  .u-rarity:is([data-tier="rare"], [data-tier="epic"], [data-tier="legendary"]):not([data-locked]) > .u-badge {
+    border-radius: 0;
+  }
+
+  .u-rarity[data-tier="uncommon"]::after { --art: url("./art/frame-uncommon.svg"); --cells: 3; --over: 1; }
+  .u-rarity[data-tier="rare"]::after { --art: url("./art/frame-rare.svg"); }
+  .u-rarity[data-tier="epic"]::after { --art: url("./art/frame-epic.svg"); }
+  .u-rarity[data-tier="legendary"]::after { --art: url("./art/frame-legendary.svg"); --cells: 9; }
+
+  .u-rarity[data-locked][data-tier="uncommon"]::after { --art: url("./art/mount-uncommon.svg"); }
+  .u-rarity[data-locked][data-tier="rare"]::after { --art: url("./art/mount-rare.svg"); }
+  .u-rarity[data-locked][data-tier="epic"]::after { --art: url("./art/mount-epic.svg"); }
+  .u-rarity[data-locked][data-tier="legendary"]::after { --art: url("./art/mount-legendary.svg"); }
+
+  /* The stone set in the middle of the top edge. */
+  .u-rarity[data-tier="legendary"]:not([data-locked])::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--u) * -5);
+    left: calc(50% - var(--u) * 3.5);
+    inline-size: calc(var(--u) * 7);
+    block-size: calc(var(--u) * 7);
+    background: url("./art/crest-legendary.svg") 0 0 / 100% 100%;
+    pointer-events: none;
+  }
+
+  /* The frame closing around a badge that has just been earned. */
+  .u-rarity[data-played]::after {
+    animation: u-frame-close 260ms var(--ease-out);
+  }
+
+  @keyframes u-frame-close {
+    from { opacity: 0; transform: scale(1.18); }
+  }
+
+  .u-rarity[data-tier="epic"]:not([data-locked]) > .u-badge::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    inline-size: calc(var(--u) * 28);
+    block-size: calc(var(--u) * 40);
+    background: url("./art/glint.svg") 0 0 / 100% 100%;
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+
+  .u-rarity[data-live] > .u-badge::after {
+    animation: u-glint 5.2s 0.6s infinite;
+  }
+
+  .u-rarity[data-live]:nth-child(2n) > .u-badge::after,
+  :nth-child(3n) > .u-rarity[data-live] > .u-badge::after {
+    animation-delay: 2.3s;
+  }
+
+  @keyframes u-glint {
+    0% { opacity: 0.62; transform: translateX(-100%); animation-timing-function: steps(18); }
+    14% { opacity: 0.62; transform: translateX(150%); animation-timing-function: step-end; }
+    15%, 100% { opacity: 0; transform: translateX(150%); }
+  }
+
+  /* Sparkles ---------------------------------------------------------------- */
+  .u-sparkles {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .u-sparkles > i {
+    --cells: 5;
+    position: absolute;
+    inline-size: calc(var(--u) * var(--cells));
+    block-size: calc(var(--u) * var(--cells));
+    margin: calc(var(--u) * var(--cells) / -2);
+    overflow: hidden;
+  }
+
+  .u-sparkles > i[data-big] { --cells: 9; }
+
+  .u-sparkles > i::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    inline-size: 500%;
+    background: var(--film) 0 0 / 100% 100%;
+  }
+
+  .u-sparkles[data-tone="legendary"] > i::before { --film: url("./art/spark-small-legendary.svg"); }
+  .u-sparkles[data-tone="legendary"] > i[data-big]::before { --film: url("./art/spark-big-legendary.svg"); }
+  .u-sparkles[data-tone="gold"] > i::before { --film: url("./art/spark-small-gold.svg"); }
+  .u-sparkles[data-tone="gold"] > i[data-big]::before { --film: url("./art/spark-big-gold.svg"); }
+
+  .u-sparkles[data-live] > i::before {
+    animation: u-sparkle 3.6s var(--delay) step-end infinite backwards;
+  }
+
+  /* Nothing, dot, cross, star, cross, star, scattered, nothing. One fifth of the film per drawing. */
+  @keyframes u-sparkle {
+    0% { transform: translateX(-80%); }
+    2% { transform: translateX(-20%); }
+    5% { transform: translateX(-40%); }
+    8% { transform: translateX(0); }
+    15% { transform: translateX(-40%); }
+    18% { transform: translateX(0); }
+    23% { transform: translateX(-60%); }
+    27%, 100% { transform: translateX(-80%); }
+  }
+
+  /* Completed cover --------------------------------------------------------- */
+  .u-completed {
+    position: relative;
+    display: block;
+  }
+
+  .u-completed[data-complete] > :first-child:not(.u-sparkles) {
+    border-radius: 0;
+  }
+
+  .u-completed[data-complete]::after {
+    content: "";
+    position: absolute;
+    inset: calc(var(--u) * -3);
+    border: calc(var(--u) * 11) solid transparent;
+    border-image: url("./art/frame-completed.svg") 88 / calc(var(--u) * 11) stretch;
+    pointer-events: none;
+  }
+
+  .u-completed[data-complete]::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--u) * -7);
+    left: calc(50% - var(--u) * 5.5);
+    inline-size: calc(var(--u) * 11);
+    block-size: calc(var(--u) * 10);
+    background: url("./art/crest-completed.svg") 0 0 / 100% 100%;
+    pointer-events: none;
+  }
+
+  /* Tier in words ----------------------------------------------------------- */
+  .u-tier {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-14);
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .u-tier > svg { flex: none; }
+  .u-tier[data-tier="common"] { color: var(--tier-common); }
+  .u-tier[data-tier="uncommon"] { color: var(--tier-uncommon); }
+  .u-tier[data-tier="rare"] { color: var(--tier-rare); }
+  .u-tier[data-tier="epic"] { color: var(--tier-epic); }
+  .u-tier[data-tier="legendary"] { color: var(--tier-legendary); }
+
+  .u-tier__share {
+    font-weight: 400;
+    color: var(--muted);
+  }
+}

@@ -9,6 +9,9 @@ pub struct Account {
     pub avatar_url: Option<String>,
     pub points: u32,
     pub softcore_points: u32,
+    /// A web API key is stored. The key itself never leaves the daemon.
+    #[serde(default)]
+    pub web_api: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,7 +126,10 @@ pub struct Achievement {
     pub badge_locked_url: String,
     pub unlocked: bool,
     pub unlocked_at: Option<i64>,
+    /// Percentage of players who have it, in any mode.
     pub rarity: Option<f32>,
+    /// Players who have it, in any mode.
+    pub unlocks: Option<u32>,
     #[serde(rename = "type")]
     pub kind: Option<AchievementType>,
 }
@@ -135,6 +141,123 @@ pub struct AchievementSet {
     pub total_points: u32,
     pub earned_points: u32,
     pub unlocked: u32,
+    pub players: Option<u32>,
+    /// Seconds, in casual mode.
+    pub median_beat: Option<u32>,
+    pub median_complete: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Award {
+    BeatenSoftcore,
+    BeatenHardcore,
+    Completed,
+    Mastered,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rank {
+    pub position: u32,
+    pub of: u32,
+}
+
+/// Times here and below are milliseconds since the Unix epoch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Profile {
+    pub username: String,
+    pub avatar_url: Option<String>,
+    pub motto: String,
+    pub member_since: Option<i64>,
+    pub softcore_points: u32,
+    pub points: u32,
+    pub true_points: u32,
+    /// Hardcore. RetroAchievements publishes no casual rank.
+    pub rank: Option<Rank>,
+    pub last_game: Option<RaGame>,
+    pub rich_presence: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProfileGame {
+    pub ra: RaGame,
+    pub console: Console,
+    pub total: u32,
+    pub unlocked: u32,
+    pub unlocked_hardcore: u32,
+    pub last_unlock_at: Option<i64>,
+    pub award: Option<Award>,
+    pub award_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProfileUnlock {
+    pub achievement: Achievement,
+    pub ra: RaGame,
+    pub console_name: String,
+    pub at: i64,
+    pub hardcore: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Unlocks {
+    /// Newest first.
+    pub unlocks: Vec<ProfileUnlock>,
+    /// Where older ones start, or `None` when there cannot be any.
+    pub next: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecentUnlock {
+    pub user: String,
+    pub avatar_url: String,
+    pub at: i64,
+    pub hardcore: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AchievementDetail {
+    pub id: u32,
+    pub author: Option<String>,
+    pub created_at: Option<i64>,
+    pub modified_at: Option<i64>,
+    pub unlocks: u32,
+    pub unlocks_hardcore: u32,
+    pub players: u32,
+}
+
+/// Somebody who has every achievement of a game in hardcore mode.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Master {
+    pub user: String,
+    pub avatar_url: String,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Comment {
+    pub user: String,
+    pub avatar_url: String,
+    pub at: i64,
+    /// Written by anybody: plain text, never markup.
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Comments {
+    /// Newest first.
+    pub comments: Vec<Comment>,
+    pub total: u32,
+    /// The offset of older ones.
+    pub next: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Week {
+    pub achievement: Achievement,
+    pub ra: RaGame,
+    pub console_name: String,
+    pub starts_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -294,6 +417,9 @@ pub struct Status {
     /// Problems the user should know about, such as a damaged file that was set aside.
     #[serde(default)]
     pub warnings: Vec<String>,
+    /// Other people's activity may be shown.
+    #[serde(default)]
+    pub community: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

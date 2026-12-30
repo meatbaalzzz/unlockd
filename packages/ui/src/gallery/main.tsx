@@ -9,7 +9,11 @@ import {
 } from "../index";
 import "../styles/index.css";
 import "./gallery.css";
+import { Completion, Motion, Rarity } from "./experience";
 import { SAMPLES, sampleToast, type Sample } from "./samples";
+
+/** `?appearance=bone`, and `?shot=` below, are for screenshots. */
+const query = new URLSearchParams(location.search);
 
 type Appearance = "graphite" | "bone";
 
@@ -17,7 +21,7 @@ const options = <const V extends string>(values: readonly V[], name: (value: V) 
   values.map((value) => ({ value, label: name(value) }));
 
 function Gallery() {
-  const [appearance, setAppearance] = useState<Appearance>("graphite");
+  const [appearance, setAppearance] = useState<Appearance>(query.get("appearance") === "bone" ? "bone" : "graphite");
   const [motion, setMotion] = useState<MotionPreference>("system");
   const [lang, setLang] = useState<Lang>("en");
   useEffect(() => {
@@ -42,6 +46,9 @@ function Gallery() {
         <SegmentedControl label="Language" size="sm" value={lang} onValueChange={setLang} options={options(["en", "es"])} />
       </header>
       <main className="g-main">
+        <Rarity lang={lang} />
+        <Completion lang={lang} />
+        <Motion />
         <Playground lang={lang} />
         <AllThemes lang={lang} />
         <Badges lang={lang} />
@@ -277,7 +284,8 @@ function Controls({ appearance }: { appearance: Appearance }) {
 }
 
 function Tokens() {
-  const names = ["bg", "panel", "raised", "line", "edge", "text", "muted", "signal", "live", "standby", "gold", "danger"];
+  const names = ["bg", "panel", "raised", "line", "edge", "text", "muted", "signal", "live", "standby", "gold", "danger",
+    "tier-common", "tier-uncommon", "tier-rare", "tier-epic", "tier-legendary"];
   return (
     <section>
       <h2>Tokens</h2>
@@ -321,7 +329,6 @@ function Shot({ query }: { query: URLSearchParams }) {
   );
 }
 
-const query = new URLSearchParams(location.search);
 createRoot(document.getElementById("root")!).render(
   <StrictMode>{query.has("shot") ? <Shot query={query} /> : <Gallery />}</StrictMode>,
 );

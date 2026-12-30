@@ -1,20 +1,26 @@
-import { Badge, Button, Dialog, Icon, Led, Wordmark, type IconName, type LedState } from "@unlockd/ui";
+import { Button, Dialog } from "@unlockd/ui";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Game } from "./client/types";
+import { flushSync } from "react-dom";
+import { AchievementDialog } from "./components/AchievementDialog";
 import { ManualForm } from "./components/ManualForm";
 import { Notice } from "./components/Notice";
 import { I18nProvider, resolveLang, useI18n } from "./i18n";
+import { glide } from "./motion";
+import { Nav, NavProvider, useNav } from "./nav";
+import { Page } from "./Page";
+import { Rail } from "./Rail";
+import { homeOf, MENU, placeOf, type Route } from "./routes";
 import { DaemonDown } from "./screens/DaemonDown";
-import { GameModal } from "./screens/GameModal";
+import { Game } from "./screens/Game";
 import { Integrations } from "./screens/Integrations";
 import { Library } from "./screens/Library";
 import { Onboarding } from "./screens/Onboarding";
-import { Settings, type Section } from "./screens/Settings";
-import type { AppState } from "./state/app";
+import { Profile } from "./screens/Profile";
+import { RaGame } from "./screens/RaGame";
+import { Settings } from "./screens/Settings";
 import { useApp, useAppState } from "./state/context";
-
-const PAGES = ["library", "integrations", "settings"] as const;
-export type Page = (typeof PAGES)[number];
+import { ShowProvider, type Shown } from "./state/shown";
+import { useStore } from "./state/store";
 
 /** Follows the setting, and the system while the setting says so. */
 function useAppearance() {
@@ -31,170 +37,160 @@ function useAppearance() {
   }, [setting]);
 }
 
-export function Shell() {
+export function Shell({ start }: { start?: Route }) {
   useAppearance();
   const lang = resolveLang(useAppState((s) => (s.settings ?? s.look).language));
   useLayoutEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
-  return <I18nProvider lang={lang}><Window /></I18nProvider>;
+  const [nav] = useState(() => new Nav(start));
+  return (
+    <I18nProvider lang={lang}>
+      <NavProvider value={nav}><Window /></NavProvider>
+    </I18nProvider>
+  );
+}
+
+/** Below this the rail takes too much of the window to start open. */
+const NARROW = 1100;
+
+function useFold(): [folded: boolean, toggle: () => void] {
+  const app = useApp();
+  const [folded, setFolded] = useState(() => innerWidth < NARROW || app.store.get().folded);
+  const toggle = useCallback(() => {
+    const page = document.querySelector(".page__in");
+    const marked = [...(page?.querySelectorAll<HTMLElement>("[data-glide]") ?? [])];
+    glide(marked.length > 0 ? marked : ([...(page?.children ?? [])] as HTMLElement[]), () => flushSync(() => setFolded((now) => !now)));
+  }, []);
+  useEffect(() => {
+    // In a narrow window it is about the window, not about what you like.
+    if (innerWidth >= NARROW) app.fold(folded);
+  }, [app, folded]);
+  return [folded, toggle];
+}
+
+/** Back with Alt and the left arrow, Escape or the side button of the mouse; Ctrl with a number, B or F. */
+function useShortcuts(fold: () => void) {
+  const nav = useNav();
+  useEffect(() => {
+    const busy = () => document.querySelector("dialog[open]") !== null;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || busy()) return;
+      const { key, altKey, ctrlKey, shiftKey } = event;
+      const writing = (event.target as Element).matches("input:not([type=radio], [type=checkbox], [type=range]), textarea, select");
+      const place = MENU[Number(key) - 1];
+      const act = (action: () => unknown) => {
+        event.preventDefault();
+        action();
+      };
+      if (ctrlKey && !altKey && !shiftKey && place) act(() => nav.visit(place));
+      else if (ctrlKey && !altKey && !shiftKey && key.toLowerCase() === "b") act(fold);
+      else if (altKey && !ctrlKey && !shiftKey && key === "ArrowLeft") act(nav.back);
+      else if (key === "Escape" && !writing) act(nav.back);
+      else if ((key === "/" && !writing) || (ctrlKey && key === "f")) {
+        const search = document.querySelector<HTMLInputElement>("[data-search]");
+        if (search) act(() => search.focus());
+      }
+    };
+    const onMouse = (event: MouseEvent) => {
+      if (event.button !== 3) return;
+      event.preventDefault();
+      if (!busy()) nav.back();
+    };
+    addEventListener("keydown", onKey);
+    addEventListener("mouseup", onMouse);
+    return () => {
+      removeEventListener("keydown", onKey);
+      removeEventListener("mouseup", onMouse);
+    };
+  }, [nav, fold]);
+}
+
+function useTitle(route: Route): string {
+  const { t } = useI18n();
+  const name = useAppState((s) => (route.page === "game" ? s.games?.find((g) => g.id === route.id)?.name : undefined));
+  if (route.page === "game") return name ?? "";
+  return route.page === "ra" ? route.title : t(`nav.${route.page}`);
 }
 
 function Window() {
   const { t } = useI18n();
   const app = useApp();
+  const nav = useNav();
   const { connection, ready, onboarded } = useAppState((s) => ({
     connection: s.connection, ready: s.ready, onboarded: s.settings?.onboarded ?? true,
   }));
-  const [page, setPage] = useState<Page>("library");
-  const [section, setSection] = useState<Section>("account");
+  const { entries, move } = useStore(nav.history.store, (s) => s);
+  const entry = entries.at(-1)!;
+  const { route } = entry;
+  const title = useTitle(route);
   const [again, setAgain] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [open, setOpen] = useState<{ id: string; origin: Element | null } | null>(null);
-  const main = useRef<HTMLElement>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [folded, fold] = useFold();
 
-  const go = useCallback((next: Page, nextSection?: Section) => {
-    setPage(next);
-    if (nextSection) setSection(nextSection);
-    setOpen(null);
-    setAdding(false);
-    main.current?.scrollTo(0, 0);
-  }, []);
-  const openGame = useCallback((game: Game, origin: Element | null) => setOpen({ id: game.id, origin }), []);
-  const openAccount = useCallback(() => go("settings", "account"), [go]);
+  const openAccount = useCallback(() => nav.go({ page: "settings", section: "account" }), [nav]);
+  const openProfile = useCallback(() => nav.visit("profile"), [nav]);
   const openAdd = useCallback(() => setAdding(true), []);
+  useShortcuts(fold);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (document.querySelector("dialog[open]")) return;
-      const target = PAGES[Number(event.key) - 1];
-      if (event.ctrlKey && !event.altKey && !event.shiftKey && target) {
-        event.preventDefault();
-        go(target);
-      } else if ((event.key === "/" && !(event.target as Element).matches("input, textarea, select")) || (event.ctrlKey && event.key === "f")) {
-        const search = document.querySelector<HTMLInputElement>("[data-search]");
-        if (!search) return;
-        event.preventDefault();
-        search.focus();
-      }
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [go]);
+  // Dialogs belong to the page they were opened from.
+  const last = useRef(entry.id);
+  if (last.current !== entry.id) {
+    last.current = entry.id;
+    if (adding) setAdding(false);
+    if (shown) setShown(null);
+  }
 
   if (ready && (!onboarded || again) && connection.state === "up") {
     return (
       <Onboarding
         onDone={() => {
           setAgain(false);
-          go("library");
+          nav.history.reset({ page: "library" });
         }}
       />
     );
   }
 
-  return (
-    <div className="shell">
-      <Rail page={page} onPage={go} onAccount={openAccount} />
-      <main className="page" ref={main} tabIndex={-1}>
-        {!ready && connection.state !== "up" ? (
-          <DaemonDown connection={connection} />
-        ) : (
-          <>
-            {connection.state !== "up" ? (
-              <div className="page__banner">
-                <Notice
-                  tone={connection.state === "starting" ? "attention" : "danger"}
-                  live
-                  title={t(`daemon.${connection.state}.title`)}
-                  actions={connection.state === "starting" ? null : <Button size="sm" onClick={app.retry}>{t("daemon.start")}</Button>}
-                >
-                  <p>{t(`daemon.${connection.state}.body`)}</p>
-                  {connection.state === "broken" ? <code>{connection.detail}</code> : null}
-                </Notice>
-              </div>
-            ) : null}
-            {page === "library" ? (
-              <Library onOpen={openGame} onAdd={openAdd} onQuiver={() => go("integrations")} onAccount={openAccount} />
-            ) : null}
-            {page === "integrations" ? <Integrations /> : null}
-            {page === "settings" ? <Settings section={section} onSection={setSection} onOnboarding={() => setAgain(true)} /> : null}
-          </>
-        )}
-      </main>
-      <GameModal gameId={open?.id ?? null} origin={open?.origin ?? null} onClose={() => setOpen(null)} onAccount={openAccount} />
-      <Dialog open={adding} onClose={() => setAdding(false)} title={t("add.title")} closeLabel={t("common.close")}>
-        <div className="stack">
-          <p className="muted">{t("manual.body")}</p>
-          <ManualForm onAdded={() => setAdding(false)} />
-        </div>
-      </Dialog>
+  const away = !ready && connection.state !== "up";
+  const banner = connection.state !== "up" && !away ? (
+    <div className="page__banner">
+      <Notice
+        tone={connection.state === "starting" ? "attention" : "danger"}
+        live
+        title={t(`daemon.${connection.state}.title`)}
+        actions={connection.state === "starting" ? null : <Button size="sm" onClick={app.retry}>{t("daemon.start")}</Button>}
+      >
+        <p>{t(`daemon.${connection.state}.body`)}</p>
+        {connection.state === "broken" ? <code>{connection.detail}</code> : null}
+      </Notice>
     </div>
-  );
-}
+  ) : null;
 
-const ICON: Record<Page, IconName> = { library: "library", integrations: "integrations", settings: "settings" };
-
-function Rail({ page, onPage, onAccount }: { page: Page; onPage: (page: Page) => void; onAccount: () => void }) {
-  const { t, number } = useI18n();
-  const account = useAppState((s) => s.account);
-  const ready = useAppState((s) => s.ready);
   return (
-    <div className="rail">
-      <Wordmark size={24} />
-      <nav aria-label={t("nav.label")}>
-        <ul className="rail__nav">
-          {PAGES.map((id) => (
-            <li key={id}>
-              <button type="button" aria-current={id === page ? "page" : undefined} onClick={() => onPage(id)}>
-                <Icon name={ICON[id]} />
-                {t(`nav.${id}`)}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="rail__foot">
-        {ready ? (
-          <button type="button" className="rail__account" onClick={onAccount} aria-label={account ? t("nav.account", { name: account.display_name }) : undefined}>
-            {account ? <Badge src={account.avatar_url} size={32} loading="eager" /> : <span className="rail__nobody"><Icon name="user" size={18} /></span>}
-            {account ? (
-              <span className="rail__who">
-                <span>{account.display_name}</span>
-                <span className="rail__points"><span className="u-count">{number(account.softcore_points)}</span> {t("points.unit", { n: account.softcore_points })}</span>
-              </span>
-            ) : (
-              <span className="rail__who">{t("nav.connect")}</span>
-            )}
-          </button>
-        ) : null}
-        <Power />
+    <ShowProvider value={setShown}>
+      <div className="shell" data-folded={folded ? "" : undefined}>
+        <Rail home={homeOf(entries)} exact={placeOf(route) !== null} folded={folded} onFold={fold} onGo={nav.visit} onProfile={openProfile} onAccount={openAccount} />
+        <Page entry={entry} move={move} title={title} banner={banner}>
+          {away ? <DaemonDown connection={connection} /> : null}
+          {!away && route.page === "library" ? <Library onAdd={openAdd} onQuiver={() => nav.visit("integrations")} onAccount={openAccount} /> : null}
+          {!away && route.page === "profile" ? <Profile onAccount={openAccount} /> : null}
+          {!away && route.page === "integrations" ? <Integrations /> : null}
+          {!away && route.page === "settings" ? (
+            <Settings section={route.section} onSection={(section) => nav.replace({ page: "settings", section })} onOnboarding={() => setAgain(true)} />
+          ) : null}
+          {!away && route.page === "game" ? <Game id={route.id} onAccount={openAccount} /> : null}
+          {!away && route.page === "ra" ? <RaGame gameId={route.game_id} title={route.title} /> : null}
+        </Page>
+        <AchievementDialog shown={shown} onShow={setShown} />
+        <Dialog open={adding} onClose={() => setAdding(false)} title={t("add.title")} closeLabel={t("common.close")}>
+          <div className="stack">
+            <p className="muted">{t("manual.body")}</p>
+            <ManualForm onAdded={() => setAdding(false)} />
+          </div>
+        </Dialog>
       </div>
-    </div>
-  );
-}
-
-function power(s: Pick<AppState, "connection" | "sessions" | "account" | "server" | "ready" | "failed">): { led: LedState; key: Parameters<ReturnType<typeof useI18n>["t"]>[0]; game?: string } {
-  if (s.connection.state === "up" && s.failed) return { led: "offline", key: "led.failed" };
-  if (s.connection.state === "starting" || (s.connection.state === "up" && !s.ready)) return { led: "standby", key: "led.starting" };
-  if (s.connection.state !== "up") return { led: "offline", key: "led.stopped" };
-  const playing = s.sessions.find((x) => x.state === "active");
-  if (playing) return { led: "live", key: "led.playing", game: playing.game?.name ?? playing.port_name };
-  const stuck = s.sessions.find((x) => x.state === "error" || x.state === "not_logged_in");
-  if (stuck) return { led: "standby", key: "led.attention", game: stuck.game?.name ?? stuck.port_name };
-  if (!s.account) return { led: "standby", key: "led.noAccount" };
-  if (s.server === "offline") return { led: "standby", key: "led.offline" };
-  return { led: "standby", key: "led.idle" };
-}
-
-/** The power light and one line about what the daemon is doing. */
-function Power() {
-  const { t } = useI18n();
-  const { led, key, game } = useAppState(power);
-  return (
-    <p className="rail__power" role="status">
-      <Led state={led} />
-      <span>{t(key, game ? { game } : {})}</span>
-    </p>
+    </ShowProvider>
   );
 }

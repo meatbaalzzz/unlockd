@@ -24,7 +24,8 @@ plano que no consume nada hasta que se abre un juego.
 3. **Los cambios de lógica se recogen.** El set se descarga de nuevo en cada sesión.
 4. **User-Agent propio** (`Unlockd/<versión>`). Se registra con RAdmin antes de publicar.
 5. **Set original sin modificar** y sin condiciones escritas a mano.
-6. **Contraseña nunca almacenada.** Solo el token, con permisos `0600`.
+6. **Contraseña nunca almacenada.** Solo el token y, si el usuario la da, su clave de la API web,
+   con permisos `0600`. La clave es secreta: nunca sale del daemon.
 
 ## 2. Arquitectura
 
@@ -83,6 +84,7 @@ parte del anterior y se fusionan en orden.
 | **2. Aplicación (MVP)** | Onboarding, biblioteca, modal de logros, ajustes, overlay con temas | El recorrido completo funciona con el daemon real |
 | **3. Landing** | Página ES/EN con demo interactiva de temas | Se lee bien en móvil y escritorio, sin afirmaciones falsas |
 | **4. Primer juego real y paquete** | Integración con `snesrecomp`, PKGBUILD, AppImage | Un juego real desbloquea un logro real; instalable en Arch |
+| **4b. Experiencia** | Perfil, página de juego, detalle de logros, rareza y movimiento | Todo lo que un jugador consulta a diario en la web de RA se ve mejor en Unlockd, con datos de la API web y su propia clave |
 | 5. Beta pública | User-Agent registrado, AUR, medición de fiabilidad | Misma partida en emulador y en Unlockd, mismos logros |
 | 6. Expansión | N64ModernRuntime, psxrecomp, ports de Windows con Proton, extensión de GNOME, Flatpak | Por definir según adopción |
 

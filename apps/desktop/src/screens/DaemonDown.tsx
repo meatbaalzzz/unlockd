@@ -11,7 +11,7 @@ export function DaemonDown({ connection }: { connection: Connection }) {
   return (
     <div className="down" role={connection.state === "starting" ? "status" : "alert"}>
       <Led state={connection.state === "starting" ? "standby" : "offline"} />
-      <h1>{t(`daemon.${connection.state}.title`)}</h1>
+      <h1 tabIndex={-1}>{t(`daemon.${connection.state}.title`)}</h1>
       <p>{t(`daemon.${connection.state}.body`)}</p>
       {connection.state === "broken" ? <code>{connection.detail}</code> : null}
       {connection.state === "starting" ? null : <Button variant="primary" onClick={app.retry}>{t("daemon.start")}</Button>}

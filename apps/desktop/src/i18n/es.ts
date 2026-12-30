@@ -1,12 +1,18 @@
+import { achievement } from "./achievement/es";
 import type { Catalogue } from "./index";
+import { profile } from "./profile/es";
 
 export const es: Catalogue = {
   "nav.label": "Principal",
   "nav.library": "Biblioteca",
+  "nav.profile": "Perfil",
   "nav.integrations": "Integraciones",
   "nav.settings": "Ajustes",
   "nav.connect": "Conecta tu cuenta",
   "nav.account": "Cuenta: {name}",
+  "nav.back": "Volver a {page}",
+  "nav.fold": "Plegar el menú",
+  "nav.unfold": "Desplegar el menú",
   "points": ["{n} punto", "{n} puntos"],
   "points.unit": ["punto", "puntos"],
 
@@ -24,6 +30,7 @@ export const es: Catalogue = {
   "common.retry": "Reintentar",
   "common.browse": "Buscar",
   "common.change": "Cambiar",
+  "common.cancel": "Cancelar",
   "common.copied": "Copiado",
   "common.optional": "Opcional",
   "common.loading": "Cargando",
@@ -38,6 +45,7 @@ export const es: Catalogue = {
   "error.auth_failed": "RetroAchievements no ha aceptado ese usuario y contraseña. Revísalos y vuelve a intentarlo.",
   "error.network": "RetroAchievements no responde. Revisa tu conexión y vuelve a intentarlo.",
   "error.not_logged_in": "Primero conecta tu cuenta de RetroAchievements.",
+  "error.no_web_key": "Para esto hace falta tu clave web de RetroAchievements. Puedes añadirla en Ajustes, Cuenta.",
   "error.not_found": "Ya no está donde Unlockd esperaba encontrarlo.",
   "error.io": "Este ordenador ha devuelto un error. Unlockd dice: {message}.",
   "error.bad_request": "Unlockd no lo ha aceptado: {message}.",
@@ -149,13 +157,9 @@ export const es: Catalogue = {
   "game.unlink.quiver": "Venía de Quiver. Aunque la sincronización esté activa, no volverá solo; puedes importarlo de nuevo desde Integraciones.",
   "game.unlink.keep": "Conservarlo",
 
-  "achievement.locked": "Bloqueado",
-  "achievement.unlocked": "Conseguido",
-  "achievement.unlockedOn": "Conseguido el {date}",
-  "achievement.rarity": "Lo tiene el {n} % de los jugadores",
-  "achievement.progression": "Progreso",
-  "achievement.win": "Condición de victoria",
-  "achievement.missable": "Se puede perder",
+  ...achievement,
+
+  ...profile,
 
   "support.waiting.title": "Este port todavía no comparte su memoria",
   "support.waiting.body.set": "RetroAchievements tiene un set para este juego, pero Unlockd solo puede leerlo si quien desarrolla el port añade un pequeño fragmento de código. Hasta entonces, aquí no se desbloqueará nada.",
@@ -230,6 +234,20 @@ export const es: Catalogue = {
   "account.password.missing": "Escribe tu contraseña.",
   "account.login": "Conectar",
   "account.create": "Crear una cuenta",
+
+  "webkey.title": "Clave web",
+  "webkey.label": "Tu clave",
+  "webkey.body": "Con ella Unlockd puede enseñarte tu perfil, tus juegos y lo raro que es cada logro que tienes. Sin ella, los logros se desbloquean igual.",
+  "webkey.where": "Cópiala de tus ajustes en retroachievements.org, en la sección Keys, y pégala aquí.",
+  "webkey.open": "Abrir esos ajustes",
+  "webkey.note": "Se queda en este ordenador y solo se envía a RetroAchievements.",
+  "webkey.missing": "Primero pega tu clave.",
+  "webkey.rejected": "RetroAchievements no ha aceptado esa clave. Cópiala otra vez y comprueba que está entera.",
+  "webkey.show": "Mostrar la clave",
+  "webkey.hide": "Ocultar la clave",
+  "webkey.save": "Comprobar y guardar",
+  "webkey.stored": "Guardada. Con ella Unlockd lee tu perfil y los detalles de cada logro.",
+  "webkey.remove": "Quitar",
 
   "appearance.title": "Apariencia",
   "appearance.system": "Como el sistema",

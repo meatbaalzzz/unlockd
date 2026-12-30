@@ -91,31 +91,31 @@
   max-width: 380px;
 }
 
-.profile {
+.me {
   display: flex;
   align-items: center;
   gap: 24px;
 }
 
-.profile > div {
+.me > div {
   display: grid;
   gap: 8px;
 }
 
-.profile__name {
+.me__name {
   font-size: var(--text-28);
   font-stretch: 125%;
   font-weight: 800;
   line-height: 1.1;
 }
 
-.profile__points {
+.me__points {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 24px;
 }
 
-.profile__points > div {
+.me__points > div {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -124,13 +124,36 @@
   white-space: nowrap;
 }
 
-.profile__points dd {
+.me__points dd {
   color: var(--text);
   font-size: var(--text-20);
 }
 
-.profile__points dd.gold {
+.me__points dd.gold {
   color: var(--gold-text);
+}
+
+.webkey {
+  display: grid;
+  gap: 12px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.webkey .form {
+  max-width: 460px;
+  margin-top: 4px;
+}
+
+.settings__body .webkey .line {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.webkey__actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
 }
 
 .settings__body .line {

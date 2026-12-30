@@ -20,8 +20,10 @@ function run(notes: readonly number[], step: number, base: Omit<Note, "t" | "f">
   return notes.map((n, i) => ({ ...base, t: start + i * step, f: midi(n) }));
 }
 
-// Short original phrases. Each starts with its theme's timeline and lands with its main beat.
-const CUES: Record<ToastTheme, () => Note[]> = {
+// Short original phrases. Each starts with its timeline and lands with its main beat.
+export type Cue = ToastTheme | "completed";
+
+const CUES: Record<Cue, () => Note[]> = {
   unlockd: () => [
     ...run([57, 59, 62, 64, 66, 69, 71, 74], 0.08, { d: 0.05, g: 0.28, wave: "triangle" }, 0.42),
     { t: 1.08, f: midi(78), d: 0.5, g: 0.7, wave: "triangle" },
@@ -57,6 +59,15 @@ const CUES: Record<ToastTheme, () => Note[]> = {
     { t: 0.7, f: midi(84), d: 0.09, g: 0.3, wave: "pulse50" },
     { t: 0.84, f: midi(84), d: 0.2, g: 0.3, wave: "pulse50" },
   ],
+  // The unlock phrase climbing twice as far, the badges falling in, and the whole chord.
+  completed: () => [
+    ...run([57, 59, 62, 64, 66, 69, 71, 74, 76, 78], 0.055, { d: 0.05, g: 0.26, wave: "triangle" }, 0.12),
+    { t: 0.8, f: 220, to: 1175, d: 0.32, g: 0.16, wave: "triangle" },
+    { t: 1.12, f: 160, to: 52, d: 0.2, g: 0.9, wave: "sine" },
+    { t: 1.12, f: 3200, d: 0.05, g: 0.3, wave: "noise" },
+    ...run([62, 69, 74, 78], 0, { d: 1.3, g: 0.34, wave: "triangle" }, 1.12),
+    ...run([86, 90, 93, 98], 0.075, { d: 0.32, g: 0.2, wave: "sine" }, 1.22),
+  ],
 };
 
 const MASTER = 0.09;
@@ -89,10 +100,10 @@ function hiss(ctx: AudioContext): AudioBuffer {
 }
 
 /**
- * Plays a theme's cue. Returns a function that cuts it short. Does nothing, quietly, where
+ * Plays a cue, a theme's or the one for a completed set. Returns a function that cuts it short. Does nothing, quietly, where
  * audio is missing or the browser has not seen a user gesture yet.
  */
-export function playCue(theme: ToastTheme, volume = 1): () => void {
+export function playCue(cue: Cue, volume = 1): () => void {
   if (typeof window === "undefined" || typeof window.AudioContext === "undefined") return () => {};
   let master: GainNode;
   let ctx: AudioContext;
@@ -103,7 +114,7 @@ export function playCue(theme: ToastTheme, volume = 1): () => void {
     master.gain.value = MASTER * Math.min(1, Math.max(0, volume));
     master.connect(ctx.destination);
     const start = ctx.currentTime + 0.02;
-    for (const note of CUES[theme]()) schedule(ctx, master, start, note);
+    for (const note of CUES[cue]()) schedule(ctx, master, start, note);
   } catch {
     return () => {};
   }

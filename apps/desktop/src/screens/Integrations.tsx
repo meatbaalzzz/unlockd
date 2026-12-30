@@ -14,7 +14,7 @@ export function Integrations() {
   const [added, setAdded] = useState<string | null>(null);
   return (
     <div className="column">
-      <h1>{t("integrations.title")}</h1>
+      <h1 tabIndex={-1}>{t("integrations.title")}</h1>
       <section className="block" aria-labelledby="quiver-title">
         <h2 id="quiver-title">{t("quiver.title")}</h2>
         <p className="block__lead">{t("quiver.body")}</p>

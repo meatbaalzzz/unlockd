@@ -51,7 +51,8 @@ merged, however good it is:
 - Sets are downloaded again each session and used exactly as published. No conditions written
   by hand.
 - Every request identifies itself as `Unlockd/<version>`.
-- The password is never stored. Only the token is, readable by its owner alone.
+- The password is never stored. Only the token and the optional web API key are, readable by their
+  owner alone. The key never reaches a log, IPC or the interface.
 - Unlockd does not read another program's memory. A port publishes its own, as described in
   [the memory contract](docs/CONTRACT.md).
 

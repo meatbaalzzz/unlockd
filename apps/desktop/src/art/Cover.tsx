@@ -9,11 +9,17 @@ function nameSize(name: string): number {
 }
 
 /** The game's own cover, or a painted one with its name on it. Decorative: the name is written nearby. */
-export const Cover = memo(function Cover({ name, src, className = "" }: { name: string; src: string | null; className?: string }) {
+export const Cover = memo(function Cover({ name, src, spot, className = "" }: {
+  name: string;
+  src: string | null;
+  /** Its name for the covers that travel from page to page: see `nav.tsx`. */
+  spot?: string;
+  className?: string;
+}) {
   const [broken, setBroken] = useState<string | null>(null);
   const image = src && src !== broken ? src : null;
   return (
-    <span className={`cover ${className}`} aria-hidden="true">
+    <span className={`cover ${className}`} data-cover={spot} aria-hidden="true">
       {image ? (
         <img
           src={image}

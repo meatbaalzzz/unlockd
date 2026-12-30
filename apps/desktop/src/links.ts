@@ -7,8 +7,11 @@ export const LINKS = {
   contract: `${PROJECT}/blob/main/docs/CONTRACT.md`,
   sdk: `${PROJECT}/tree/main/port-sdk`,
   ra: "https://retroachievements.org",
+  /** The web API key is in its Keys section. */
+  settings: "https://retroachievements.org/settings",
   register: "https://retroachievements.org/createaccount.php",
   user: (name: string) => `https://retroachievements.org/user/${encodeURIComponent(name)}`,
+  achievement: (id: number) => `https://retroachievements.org/achievement/${id}`,
   game: (id: number) => `https://retroachievements.org/game/${id}`,
 } as const;
 

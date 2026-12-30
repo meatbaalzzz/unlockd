@@ -1,7 +1,7 @@
 import { ApiError, type Client } from "../client/client";
 import type {
-  Account, Achievement, AchievementSet, Autostart, Connection, DaemonEvent, Game, NewGame, QuiverScan, ServerState,
-  Session, Settings, SettingsPatch,
+  Account, Achievement, AchievementDetail, AchievementSet, Autostart, Comments, Connection, DaemonEvent, Game, Master, NewGame, RecentUnlock,
+  Profile, ProfileGame, QuiverScan, ServerState, Session, Settings, SettingsPatch, Unlocks, Week,
 } from "../client/types";
 import { createStore, type Store } from "./store";
 
@@ -17,7 +17,33 @@ export type Loaded<T> =
   | { state: "ready"; value: T }
   | { state: "error"; value: T | null; error: ApiError };
 
-export interface AppState {
+type ById<T> = Readonly<Record<number, Loaded<T>>>;
+
+/** What needs a web API key. Null until somebody asks for it; `value` survives a failure. */
+export interface WebState {
+  profile: Loaded<Profile> | null;
+  /** Every game of the account, the latest unlock first. */
+  profileGames: Loaded<ProfileGame[]> | null;
+  /** Newest first. `moreUnlocks` adds older ones at the end. */
+  unlocks: Loaded<Unlocks> | null;
+  /** Ready with null when there is no achievement of the week. */
+  week: Loaded<Week | null> | null;
+  /** By achievement id. */
+  details: ById<AchievementDetail>;
+  /** By achievement id. `moreComments` adds older ones at the end. */
+  comments: ById<Comments>;
+  /** By achievement id: who got it last. Like the comments, only while `community` is on. */
+  recent: ById<RecentUnlock[]>;
+  /** By RetroAchievements game id, under the same condition. */
+  gameComments: ById<Comments>;
+  masters: ById<Master[]>;
+  /** By RetroAchievements game id: games that may not be on the shelf. */
+  raSets: ById<AchievementSet>;
+}
+
+const NOTHING_YET: WebState = { profile: null, profileGames: null, unlocks: null, week: null, details: {}, comments: {}, recent: {}, gameComments: {}, masters: {}, raSets: {} };
+
+export interface AppState extends WebState {
   connection: Connection;
   /** False until the first complete answer from the daemon. */
   ready: boolean;
@@ -27,17 +53,23 @@ export interface AppState {
   account: Account | null;
   server: ServerState;
   warnings: string[];
+  /** Other people's comments and unlocks may be shown. */
+  community: boolean;
   sessions: Session[];
   games: Game[] | null;
   /** What the daemon has, with the changes that are on their way to it. */
   settings: Settings | null;
   /** Language and colours of the last run, so that opening does not flash another look. */
   look: Pick<Settings, "language" | "appearance">;
+  /** Whether you left the rail folded. Kept between runs. */
+  folded: boolean;
   /** By game id. */
   sets: Readonly<Record<string, Loaded<AchievementSet>>>;
   /** By RetroAchievements game id. Kept between runs. */
   progress: Readonly<Record<number, Progress>>;
   autostart: Autostart | null;
+  /** Goes up when what a page asked for may be gone or have failed for a reason that is over: ask again. */
+  round: number;
   /** The latest unlock of this run, for the one animation it deserves. */
   lastUnlock: { achievement: Achievement; gameId: string | null } | null;
 }
@@ -47,7 +79,12 @@ export type Memory = Pick<Storage, "getItem" | "setItem">;
 
 const PROGRESS_KEY = "unlockd.progress";
 const LOOK_KEY = "unlockd.look";
+const RAIL_KEY = "unlockd.rail";
 const DAY = 86_400_000;
+/** How long an answer of the web API is good without asking again. */
+const KEEP = 5 * 60_000;
+/** RetroAchievements needs a moment to count an unlock. Several in a row are asked about once. */
+const SETTLE = 1500;
 
 const newestFirst = (sessions: Session[]) => [...sessions].sort((a, b) => b.started_at - a.started_at);
 
@@ -89,6 +126,14 @@ export class App {
   #sending: SettingsPatch | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #fetching = new Map<string, Promise<void>>();
+  #readAt = new Map<string, number>();
+  /** Whose answers these are. An older number belongs to another account or key, and is dropped. */
+  #owner = { sets: 0, web: 0 };
+  #settling: ReturnType<typeof setTimeout> | undefined;
+  /** The unlocks of this run. An answer asked for before one of them does not know it. */
+  #heard: { achievement: Achievement; game: string | null; ra: number | null }[] = [];
+  /** Achievement id to game id. */
+  #unsettled = new Map<number, number | null>();
   #loads = 0;
 
   constructor(client: Client, memory: Memory | null = null) {
@@ -96,8 +141,9 @@ export class App {
     this.#memory = memory;
     this.store = createStore<AppState>({
       connection: { state: "starting" }, ready: false, failed: null, version: "", account: null, server: "unknown",
-      warnings: [], sessions: [], games: null, settings: null, sets: {}, progress: this.#read(PROGRESS_KEY) as Record<number, Progress>, autostart: null,
-      lastUnlock: null, look: { language: "system", appearance: "graphite", ...this.#read(LOOK_KEY) },
+      warnings: [], community: false, sessions: [], games: null, settings: null, sets: {}, progress: this.#read(PROGRESS_KEY) as Record<number, Progress>, autostart: null,
+      ...NOTHING_YET, round: 0, lastUnlock: null, look: { language: "system", appearance: "graphite", ...this.#read(LOOK_KEY) },
+      folded: (this.#read(RAIL_KEY) as { folded?: unknown }).folded === true,
     });
   }
 
@@ -137,10 +183,14 @@ export class App {
       ]);
       if (load !== this.#loads) return;
       this.#confirm(settings);
-      this.store.set({
-        ready: true, version: status.version, account: status.account, server: status.server,
-        warnings: status.warnings ?? [], sessions: newestFirst(status.sessions), games,
-      });
+      const news: Partial<AppState> = {
+        ready: true, version: status.version, server: status.server,
+        warnings: status.warnings ?? [], community: status.community ?? false, sessions: newestFirst(status.sessions), games,
+      };
+      // It may have changed hands while nobody was listening. The first answer changes nothing.
+      if (this.store.get().ready) this.#account(status.account, false, news);
+      else this.store.set({ ...news, account: status.account });
+      this.store.set((s) => ({ round: s.round + 1 }));
       void this.#fetchProgress();
       for (const session of status.sessions) this.#sessionSet(session);
     } catch (thrown) {
@@ -165,9 +215,14 @@ export class App {
         break;
       case "achievement.unlocked": {
         const gameId = data.game?.id ?? null;
+        this.#heard.push({ achievement: data.achievement, game: gameId, ra: data.game?.ra?.game_id ?? null });
         const loaded = gameId ? this.store.get().sets[gameId] : undefined;
         if (gameId && loaded?.value) this.#set(gameId, { ...loaded, value: unlockIn(loaded.value, data.achievement) });
+        const raId = data.game?.ra?.game_id;
+        const away = raId ? this.store.get().raSets[raId] : undefined;
+        if (raId && away?.value) this.#web("raSets", raId, { ...away, value: unlockIn(away.value, data.achievement) });
         this.store.set({ lastUnlock: { achievement: data.achievement, gameId } });
+        this.#afterUnlock(data.achievement.id, data.game?.ra?.game_id ?? null);
         break;
       }
       case "settings.changed":
@@ -177,17 +232,9 @@ export class App {
         this.store.set({ games: data });
         void this.#fetchProgress();
         break;
-      case "account.changed": {
-        const before = this.store.get().account;
-        this.store.set({ account: data });
-        if (before?.username !== data?.username) {
-          // Someone else's progress, or none that we may read.
-          this.store.set({ sets: {}, progress: {} });
-          this.#write(PROGRESS_KEY, this.store.get().progress);
-          void this.#fetchProgress();
-        }
+      case "account.changed":
+        this.#account(data);
         break;
-      }
       case "server.changed":
         this.store.set({ server: data });
         if (data === "online") void this.#fetchProgress();
@@ -195,6 +242,27 @@ export class App {
       case "overlay.toast":
         break;
     }
+  }
+
+  /** Whose the answers are from now on. What belonged to another account, or came with another key, goes. */
+  #account(account: Account | null, newKey = false, news: Partial<AppState> = {}): void {
+    const before = this.store.get().account;
+    const other = before?.username !== account?.username;
+    const web = other || newKey || before?.web_api !== account?.web_api;
+    if (web) this.#disown("web");
+    if (other) {
+      this.#disown("sets");
+      this.#heard = [];
+    }
+    this.store.set((s) => ({
+      ...news, account,
+      ...(web ? { ...NOTHING_YET, round: s.round + 1 } : {}),
+      // Someone else's progress, or none that we may read.
+      ...(other ? { sets: {}, progress: {} } : {}),
+    }));
+    if (!other) return;
+    this.#write(PROGRESS_KEY, this.store.get().progress);
+    void this.#fetchProgress();
   }
 
   // Settings ---------------------------------------------------------------
@@ -234,6 +302,12 @@ export class App {
     if (this.#unsent) await this.flush();
   };
 
+  fold = (folded: boolean): void => {
+    if (folded === this.store.get().folded) return;
+    this.store.set({ folded });
+    this.#write(RAIL_KEY, { folded });
+  };
+
   onSettingsError: ((error: ApiError) => void) | null = null;
 
   loadAutostart = async (): Promise<void> => {
@@ -254,6 +328,12 @@ export class App {
   logout = async (): Promise<void> => {
     await this.client.call("account.logout");
     this.#event({ event: "account.changed", data: null });
+  };
+
+  /** Null forgets it. The daemon checks a key before it keeps it. */
+  setWebKey = async (key: string | null): Promise<void> => {
+    // One key may take the place of another that no longer worked, and the account looks the same.
+    this.#account(await this.client.call("account.set_web_key", { key }), true);
   };
 
   // Library ----------------------------------------------------------------
@@ -307,22 +387,194 @@ export class App {
     }
   }
 
-  /** Reads a game's set again, showing the old one meanwhile. Never rejects. */
-  loadSet = (gameId: string): Promise<void> => {
-    const running = this.#fetching.get(gameId);
+  #disown(owner: "sets" | "web"): void {
+    this.#owner[owner] += 1;
+    for (const key of [...this.#fetching.keys(), ...this.#readAt.keys()]) {
+      if (key.startsWith(owner)) {
+        this.#fetching.delete(key);
+        this.#readAt.delete(key);
+      }
+    }
+  }
+
+  /** Asks for one thing and shows the old one meanwhile. Two askers share one question. Never rejects. */
+  #load<T>(
+    owner: "sets" | "web", name: string, now: () => T | null, put: (loaded: Loaded<T>) => void, ask: () => Promise<T>,
+  ): Promise<void> {
+    const key = `${owner}.${name}`;
+    const running = this.#fetching.get(key);
     if (running) return running;
-    const value = this.store.get().sets[gameId]?.value ?? null;
-    this.#set(gameId, { state: "loading", value });
-    const work = this.client
-      .call("game.achievements", { id: gameId })
+    const mine = this.#owner[owner];
+    const keep = (loaded: Loaded<T>) => {
+      if (mine !== this.#owner[owner]) return;
+      if (loaded.state === "ready") this.#readAt.set(key, Date.now());
+      put(loaded);
+    };
+    keep({ state: "loading", value: now() } as Loaded<T>);
+    const work = ask()
       .then(
-        (set) => this.#set(gameId, { state: "ready", value: set }),
-        (thrown: unknown) => this.#set(gameId, { state: "error", value, error: ApiError.from(thrown) }),
+        (answer) => keep({ state: "ready", value: answer }),
+        (thrown: unknown) => keep({ state: "error", value: now(), error: ApiError.from(thrown) }),
       )
-      .finally(() => this.#fetching.delete(gameId));
-    this.#fetching.set(gameId, work);
+      .finally(() => {
+        if (this.#fetching.get(key) === work) this.#fetching.delete(key);
+      });
+    this.#fetching.set(key, work);
     return work;
+  }
+
+  /** Asks for a set. An unlock can overtake the answer, which must not lock it again. */
+  async #askSet(ask: () => Promise<AchievementSet>, mine: (unlock: { game: string | null; ra: number | null }) => boolean): Promise<AchievementSet> {
+    const heard = this.#heard;
+    const known = heard.length;
+    const set = await ask();
+    return heard.slice(known).filter(mine).reduce((now, { achievement }) => unlockIn(now, achievement), set);
+  }
+
+  /** Reads a game's set again, showing the old one meanwhile. Never rejects. */
+  loadSet = (gameId: string): Promise<void> =>
+    this.#load(
+      "sets", gameId, () => this.store.get().sets[gameId]?.value ?? null, (loaded) => this.#set(gameId, loaded),
+      () => this.#askSet(() => this.client.call("game.achievements", { id: gameId }), ({ game }) => game === gameId),
+    );
+
+  /**
+   * The sets of the shelf where you have something, for whoever looks for your best. One at a time,
+   * those not read in this run, and no more than a dozen: each question reaches RetroAchievements.
+   */
+  loadShelfSets = async (): Promise<void> => {
+    const { games, progress } = this.store.get();
+    const wanted = games?.filter((g) => g.ra && progress[g.ra.game_id]?.unlocked).slice(0, 12) ?? [];
+    for (const { id } of wanted) {
+      if (!this.store.get().sets[id]?.value) await this.loadSet(id);
+      const loaded = this.store.get().sets[id];
+      if (loaded?.state === "error" && loaded.error.code !== "not_found") return;
+    }
   };
+
+  // The web API --------------------------------------------------------------
+  // `load…` asks when there is nothing recent, `fresh` in any case. None of them rejects: the
+  // failure is in the state, next to the last good value.
+
+  #web<T>(field: "details" | "comments" | "recent" | "gameComments" | "masters" | "raSets", id: number, loaded: Loaded<T>): void {
+    this.store.set((s) => ({ [field]: { ...s[field], [id]: loaded } }) as Partial<AppState>);
+  }
+
+  #loadWeb<T>(
+    name: string, now: () => Loaded<T> | null | undefined, put: (loaded: Loaded<T>) => void, ask: (fresh: { fresh?: true }) => Promise<T>, fresh: boolean,
+  ): Promise<void> {
+    const recent = Date.now() - (this.#readAt.get(`web.${name}`) ?? 0) < KEEP;
+    if (!fresh && now()?.state === "ready" && recent) return Promise.resolve();
+    // An answer on its way may be from before whatever made this one necessary.
+    const running = fresh ? this.#fetching.get(`web.${name}`) : undefined;
+    if (running) return running.then(() => this.#loadWeb(name, now, put, ask, true));
+    return this.#load("web", name, () => now()?.value ?? null, put, () => ask(fresh ? { fresh } : {}));
+  }
+
+  loadProfile = (fresh = false): Promise<void> =>
+    this.#loadWeb("profile", () => this.store.get().profile, (profile) => this.store.set({ profile }), (f) => this.client.call("profile.get", f), fresh);
+
+  loadProfileGames = (fresh = false): Promise<void> =>
+    this.#loadWeb(
+      "games", () => this.store.get().profileGames, (profileGames) => this.store.set({ profileGames }), (f) => this.client.call("profile.games", f), fresh,
+    );
+
+  loadUnlocks = (fresh = false): Promise<void> =>
+    this.#loadWeb("unlocks", () => this.store.get().unlocks, (unlocks) => this.store.set({ unlocks }), async (f) => {
+      const newest = await this.client.call("profile.unlocks", f);
+      const { next } = newest;
+      // Somebody may be reading further down: the older pages stay.
+      const older = next === null ? [] : this.store.get().unlocks?.value?.unlocks.filter((u) => u.at < next) ?? [];
+      return older.length > 0 ? { unlocks: [...newest.unlocks, ...older], next: this.store.get().unlocks!.value!.next } : newest;
+    }, fresh);
+
+  loadWeek = (fresh = false): Promise<void> =>
+    this.#loadWeb("week", () => this.store.get().week, (week) => this.store.set({ week }), (f) => this.client.call("achievement.week", f), fresh);
+
+  loadRaSet = (gameId: number, fresh = false): Promise<void> =>
+    this.#loadWeb(
+      `set.${gameId}`, () => this.store.get().raSets[gameId], (loaded) => this.#web("raSets", gameId, loaded),
+      (f) => this.#askSet(() => this.client.call("ra.set", { ...f, game_id: gameId }), ({ ra }) => ra === gameId), fresh,
+    );
+
+  loadDetail = (gameId: number, id: number, fresh = false): Promise<void> =>
+    this.#loadWeb(
+      `detail.${id}`, () => this.store.get().details[id], (loaded) => this.#web("details", id, loaded),
+      (f) => this.client.call("achievement.detail", { ...f, id, game_id: gameId }), fresh,
+    );
+
+  loadRecent = (id: number, fresh = false): Promise<void> =>
+    this.#loadWeb(
+      `recent.${id}`, () => this.store.get().recent[id], (loaded) => this.#web("recent", id, loaded),
+      (f) => this.client.call("achievement.recent", { ...f, id }), fresh,
+    );
+
+  loadComments = (id: number, fresh = false): Promise<void> =>
+    this.#loadWeb(
+      `comments.${id}`, () => this.store.get().comments[id], (loaded) => this.#web("comments", id, loaded),
+      (f) => this.client.call("achievement.comments", { ...f, id }), fresh,
+    );
+
+  loadGameComments = (gameId: number, fresh = false): Promise<void> =>
+    this.#loadWeb(
+      `gameComments.${gameId}`, () => this.store.get().gameComments[gameId], (loaded) => this.#web("gameComments", gameId, loaded),
+      (f) => this.client.call("ra.comments", { ...f, game_id: gameId }), fresh,
+    );
+
+  loadMasters = (gameId: number, fresh = false): Promise<void> =>
+    this.#loadWeb(
+      `masters.${gameId}`, () => this.store.get().masters[gameId], (loaded) => this.#web("masters", gameId, loaded),
+      (f) => this.client.call("ra.masters", { ...f, game_id: gameId }), fresh,
+    );
+
+  moreGameComments = async (gameId: number): Promise<void> => {
+    const now = this.store.get().gameComments[gameId]?.value;
+    if (!now || now.next === null) return;
+    const offset = now.next;
+    await this.#load("web", `gameComments.${gameId}`, () => now, (loaded) => this.#web("gameComments", gameId, loaded), async () => {
+      const older = await this.client.call("ra.comments", { game_id: gameId, offset });
+      return { comments: [...now.comments, ...older.comments], total: older.total, next: older.next };
+    });
+  };
+
+  moreUnlocks = async (): Promise<void> => {
+    const now = this.store.get().unlocks?.value;
+    if (!now || now.next === null) return;
+    const before = now.next;
+    await this.#load("web", "unlocks", () => now, (unlocks) => this.store.set({ unlocks }), async () => {
+      const older = await this.client.call("profile.unlocks", { before });
+      return { unlocks: [...now.unlocks, ...older.unlocks], next: older.next };
+    });
+  };
+
+  moreComments = async (id: number): Promise<void> => {
+    const now = this.store.get().comments[id]?.value;
+    if (!now || now.next === null) return;
+    const offset = now.next;
+    await this.#load("web", `comments.${id}`, () => now, (loaded) => this.#web("comments", id, loaded), async () => {
+      const older = await this.client.call("achievement.comments", { id, offset });
+      return { comments: [...now.comments, ...older.comments], total: older.total, next: older.next };
+    });
+  };
+
+  /** Reads again what somebody has looked at, once RetroAchievements has had time to count it. */
+  #afterUnlock(id: number, gameId: number | null): void {
+    clearTimeout(this.#settling);
+    this.#unsettled.set(id, gameId);
+    this.#settling = setTimeout(() => {
+      const s = this.store.get();
+      const ids = [...this.#unsettled];
+      this.#unsettled.clear();
+      if (!s.account?.web_api) return;
+      if (s.profile) void this.loadProfile(true);
+      if (s.profileGames) void this.loadProfileGames(true);
+      if (s.unlocks) void this.loadUnlocks(true);
+      for (const [one, game] of ids) {
+        if (game !== null && s.details[one]) void this.loadDetail(game, one, true);
+        if (s.recent[one]) void this.loadRecent(one, true);
+      }
+    }, SETTLE);
+  }
 
   #sessionSet({ state, game }: Session): void {
     if (state === "active" && game && !this.store.get().sets[game.id]) void this.loadSet(game.id);

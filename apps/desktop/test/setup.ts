@@ -39,6 +39,8 @@ HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
   this.dispatchEvent(new Event("close"));
 };
 
+// A window with room for the rail.
+window.innerWidth = 1460;
 setMotionPreference("reduced");
 afterEach(() => {
   cleanup();

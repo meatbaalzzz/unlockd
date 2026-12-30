@@ -1,6 +1,8 @@
 @import "./parts.css";
 @import "./library.css";
 @import "./game.css";
+@import "./achievement.css";
+@import "./profile.css";
 @import "./settings.css";
 @import "./onboarding.css";
 
@@ -29,51 +31,133 @@ code {
 
 /* Shell --------------------------------------------------------------------- */
 .shell {
-  display: grid;
-  grid-template-columns: 208px minmax(0, 1fr);
+  --rail-open: 208px;
+  --rail-folded: 64px;
+  --rail: var(--rail-open);
+  position: relative;
   height: 100%;
 }
 
+.shell[data-folded] {
+  --rail: var(--rail-folded);
+}
+
+/* The page has the whole window and leaves room for the rail, which slides over it. */
 .page {
   --gutter: clamp(24px, 3vw, 56px);
-  overflow-y: auto;
-  padding: 28px var(--gutter) 0;
+  --page-top: 28px;
+  height: 100%;
+  overflow: hidden auto;
+  padding: var(--page-top) var(--gutter) 0 calc(var(--rail) + var(--gutter));
   outline: 0;
   scrollbar-gutter: stable;
 }
 
-.page > :last-child {
+.page__in {
+  min-height: calc(100% - 56px);
   padding-bottom: 56px;
 }
 
+.page h1:focus {
+  outline: 0;
+}
+
 .page__banner {
+  position: relative;
+  z-index: 1;
   margin-bottom: 24px;
 }
 
-.rail {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 28px 12px 16px;
-  border-right: 1px solid var(--line);
+/* A copy of a cover on its way from one page to the next. */
+.flight {
+  position: fixed;
+  z-index: 3;
+  margin: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
 }
 
-.rail > .u-wordmark {
-  margin: 0 12px 28px;
+/*
+ * Folding moves the edge over the rail's contents: the box goes one way and what is inside goes
+ * the other by the same amount, so only its edge seems to move. Nothing is laid out again.
+ */
+.rail {
+  --shift: 0px;
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  width: var(--rail-open);
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+  transform: translateX(calc(-1 * var(--shift)));
+}
+
+.rail[data-folded] {
+  --shift: calc(var(--rail-open) - var(--rail-folded));
+}
+
+.rail,
+.rail__in {
+  transition: transform 280ms var(--ease-out);
+}
+
+.rail__in {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 28px 10px 16px;
+  transform: translateX(var(--shift));
+}
+
+.rail .u-wordmark {
+  margin: 0 0 28px 10px;
+}
+
+.rail nav {
+  position: relative;
 }
 
 .rail__nav {
+  position: relative;
   display: grid;
   gap: 2px;
 }
 
-.rail__nav button {
+/* Two of the same: the wide one leaves when the rail folds, the narrow one is always there. */
+.rail__mark {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 40px;
+  transition: transform 240ms var(--ease-out);
+}
+
+.rail__mark::before,
+.rail__mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-button);
+  background: var(--raised);
+}
+
+.rail__mark::before {
+  width: 43px;
+}
+
+.rail__mark::after {
+  transition: opacity 200ms linear;
+}
+
+.rail[data-folded] .rail__mark::after {
+  opacity: 0;
+}
+
+.rail__item,
+.rail__account {
   display: flex;
   align-items: center;
-  gap: 12px;
   width: 100%;
-  height: 40px;
-  padding: 0 12px;
   border: 0;
   border-radius: var(--radius-button);
   background: none;
@@ -84,13 +168,35 @@ code {
   cursor: pointer;
 }
 
-.rail__nav button:hover {
+.rail__item {
+  gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+}
+
+.rail[data-folded] :is(.rail__item, .rail__account) {
+  width: 43px;
+}
+
+.rail :is(.rail__item, .rail__account):focus-visible {
+  outline-offset: -2px;
+}
+
+.rail__item:hover,
+.rail__item[data-on] {
   color: var(--text);
 }
 
-.rail__nav button[aria-current] {
-  background: var(--raised);
-  color: var(--text);
+.rail__label,
+.rail .u-wordmark__letters {
+  white-space: nowrap;
+  transition: opacity 160ms linear 60ms, transform 240ms var(--ease-out);
+}
+
+.rail[data-folded] :is(.rail__label, .u-wordmark__letters) {
+  opacity: 0;
+  transform: translateX(-8px);
+  transition-delay: 0ms;
 }
 
 .rail__foot {
@@ -100,16 +206,10 @@ code {
 }
 
 .rail__account {
-  display: flex;
-  align-items: center;
   gap: 10px;
   min-height: 48px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: var(--radius-button);
-  background: none;
-  text-align: start;
-  cursor: pointer;
+  padding: 8px 6px;
+  color: var(--text);
 }
 
 .rail__account:hover {
@@ -130,8 +230,6 @@ code {
 .rail__who {
   display: grid;
   min-width: 0;
-  font-size: var(--text-14);
-  font-weight: 600;
   line-height: 1.3;
 }
 
@@ -154,7 +252,7 @@ code {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  padding: 10px 12px 0;
+  padding: 10px 12px 0 15px;
   color: var(--muted);
   font-size: var(--text-12);
   line-height: 1.4;
@@ -164,12 +262,64 @@ code {
   translate: 0 -1px;
 }
 
-.rail__power span:last-child {
+.rail__power .rail__label {
   display: -webkit-box;
   min-width: 0;
   overflow: hidden;
+  white-space: normal;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+/* The name of an icon, outside the rail because the rail cuts what leaves it. */
+.rail__tip {
+  position: fixed;
+  left: calc(var(--rail-folded) + 8px);
+  z-index: 4;
+  height: 0;
+  pointer-events: none;
+}
+
+.rail__tip > span {
+  display: block;
+  max-width: 320px;
+  margin-top: -16px;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  background: var(--raised);
+  font-size: var(--text-14);
+  font-weight: 600;
+  line-height: 30px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform-origin: 0 50%;
+  animation: tip 220ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+
+@keyframes tip {
+  from {
+    opacity: 0;
+    transform: translateX(-4px) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail,
+  .rail__in,
+  .rail__mark {
+    transition-duration: 0ms;
+  }
+
+  .rail__label,
+  .rail .u-wordmark__letters {
+    transition: opacity 120ms linear;
+  }
+
+  .rail__tip > span {
+    animation: none;
+  }
 }
 
 /* The daemon is away -------------------------------------------------------- */
@@ -179,7 +329,7 @@ code {
   justify-items: start;
   gap: 16px;
   max-width: 480px;
-  min-height: 100%;
+  min-height: calc(100vh - 160px);
   margin-inline: auto;
 }
 

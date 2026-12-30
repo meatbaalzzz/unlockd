@@ -18,6 +18,17 @@ const METHODS: &[&str] = &[
     "daemon.shutdown",
     "account.login",
     "account.logout",
+    "account.set_web_key",
+    "profile.get",
+    "profile.games",
+    "profile.unlocks",
+    "ra.set",
+    "achievement.detail",
+    "achievement.recent",
+    "achievement.comments",
+    "ra.comments",
+    "ra.masters",
+    "achievement.week",
     "library.list",
     "library.add",
     "library.link_rom",
@@ -244,6 +255,8 @@ mod tests {
     fn links_lead_only_to_retroachievements_and_the_project() {
         for good in [
             "https://retroachievements.org/game/1",
+            "https://retroachievements.org/achievement/9",
+            "https://retroachievements.org/settings",
             "https://github.com/meatbaalzzz/unlockd",
             "https://github.com/meatbaalzzz/unlockd/blob/main/docs/CONTRACT.md",
         ] {

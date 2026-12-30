@@ -186,10 +186,14 @@ impl App {
         let game = {
             let mut st = lock(&self.state);
             st.last_unlock = Some(Instant::now());
+            let mut ra = None;
             if let Some(s) = st.sessions.get_mut(session_id) {
                 // "Connected" after an achievement would be old news.
                 s.announced = true;
+                ra = s.info.ra.as_ref().map(|ra| ra.game_id);
             }
+            // Before anybody hears of it and asks.
+            lock(&self.unsettled).push((ra, achievement.id));
             let game = st
                 .sessions
                 .get(session_id)

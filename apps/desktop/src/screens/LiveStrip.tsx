@@ -1,7 +1,8 @@
-import { Badge, BadgeUnlock, Button, Led, Progress } from "@unlockd/ui";
+import { Button, CompletedFrame, Led, Progress } from "@unlockd/ui";
 import { useEffect, useRef, useState } from "react";
 import { Cover, Hero } from "../art/Cover";
 import type { Game, Session } from "../client/types";
+import { BadgeButton, useOpenBadge } from "../components/BadgeButton";
 import { useI18n } from "../i18n";
 import { useAppState } from "../state/context";
 
@@ -31,12 +32,19 @@ export function LiveStrip({ session, onOpen, onAccount }: {
   const total = session.total;
   const locked = loaded?.value?.achievements.filter((a) => !a.unlocked) ?? [];
   const last = lastUnlock && lastUnlock.gameId === game?.id ? lastUnlock.achievement : null;
+  const left = locked.slice(0, 12);
+  const ra = session.ra ?? game?.ra ?? null;
+  const openBadge = useOpenBadge(ra ? [...(last ? [last] : []), ...left].map((achievement) => ({ achievement, ra })) : []);
   const label = `live-${session.id}`;
 
   return (
     <section className="live" aria-labelledby={label}>
       <Hero className="live__hero" name={name} src={game?.art.hero ?? null} />
-      <div className="live__cover" ref={cover}><Cover name={name} src={game?.art.capsule ?? null} /></div>
+      <div className="live__cover" ref={cover}>
+        <CompletedFrame complete={total > 0 && session.unlocked === total}>
+          <Cover name={name} src={game?.art.capsule ?? null} spot={`live:${session.id}`} />
+        </CompletedFrame>
+      </div>
       <div className="live__body">
         <p className="live__state">
           <Led state={active ? "live" : "standby"} />
@@ -49,18 +57,18 @@ export function LiveStrip({ session, onOpen, onAccount }: {
           <>
             <div className="live__progress">
               <span className="u-count" aria-hidden="true">{session.unlocked}/{total}</span>
-              <Progress label={t("game.achievements")} value={session.unlocked} max={total} valueText={t("need.progress", { unlocked: session.unlocked, total })} mastery />
+              <Progress label={t("game.achievements")} value={session.unlocked} max={total} valueText={t("need.progress", { unlocked: session.unlocked, total })} mastery grow />
             </div>
             {last || locked.length > 0 ? (
               <div className="live__badges">
                 {last ? (
                   <div className="live__last">
-                    <BadgeUnlock key={last.id} src={last.badge_url} lockedSrc={last.badge_locked_url} size={48} play />
+                    <BadgeButton key={last.id} achievement={{ ...last, unlocked: true }} size={48} play onClick={openBadge(last.id)} />
                     <p role="status"><span>{t("live.last")}</span><strong>{last.title}</strong></p>
                   </div>
                 ) : null}
-                <div className="live__next" aria-hidden="true">
-                  {locked.slice(0, 12).map((a) => <Badge key={a.id} src={a.badge_url} lockedSrc={a.badge_locked_url} locked size={48} title={a.title} />)}
+                <div className="live__next" role="group" aria-label={t("game.filter.locked")}>
+                  {left.map((a) => <BadgeButton key={a.id} achievement={a} size={48} onClick={openBadge(a.id)} />)}
                 </div>
               </div>
             ) : null}
@@ -75,7 +83,7 @@ export function LiveStrip({ session, onOpen, onAccount }: {
         <div className="live__foot">
           {state === "not_logged_in" ? <Button variant="primary" size="sm" onClick={onAccount}>{t("library.connect")}</Button> : null}
           {game && active ? (
-            <Button size="sm" onClick={() => onOpen(game, cover.current?.querySelector(".cover") ?? null)}>{t("live.open")}</Button>
+            <Button size="sm" data-opens={`live:${session.id}`} onClick={() => onOpen(game, cover.current?.querySelector(".cover") ?? null)}>{t("live.open")}</Button>
           ) : null}
           {session.frames > 0 ? (
             <p className="live__frames">

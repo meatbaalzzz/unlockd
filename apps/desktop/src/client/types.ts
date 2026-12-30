@@ -9,6 +9,8 @@ export interface Account {
   avatar_url: string | null;
   points: number;
   softcore_points: number;
+  /** A web API key is stored. */
+  web_api: boolean;
 }
 
 export type Support = "live" | "ready" | "waiting" | "unsupported" | "unknown";
@@ -67,7 +69,9 @@ export interface Achievement {
   badge_locked_url: string;
   unlocked: boolean;
   unlocked_at: number | null;
+  /** Percentage of players who have it, in any mode. */
   rarity: number | null;
+  unlocks: number | null;
   type: "progression" | "win" | "missable" | null;
 }
 
@@ -77,6 +81,103 @@ export interface AchievementSet {
   total_points: number;
   earned_points: number;
   unlocked: number;
+  players: number | null;
+  /** Seconds, casual mode. */
+  median_beat: number | null;
+  median_complete: number | null;
+}
+
+export type Award = "beaten-softcore" | "beaten-hardcore" | "completed" | "mastered";
+
+export interface Profile {
+  username: string;
+  avatar_url: string | null;
+  motto: string;
+  member_since: number | null;
+  softcore_points: number;
+  points: number;
+  true_points: number;
+  /** Hardcore. RetroAchievements publishes no casual rank. */
+  rank: { position: number; of: number } | null;
+  last_game: RaGame | null;
+  rich_presence: string | null;
+}
+
+export interface ProfileGame {
+  ra: RaGame;
+  console: Console;
+  total: number;
+  unlocked: number;
+  unlocked_hardcore: number;
+  last_unlock_at: number | null;
+  award: Award | null;
+  award_at: number | null;
+}
+
+export interface ProfileUnlock {
+  achievement: Achievement;
+  ra: RaGame;
+  console_name: string;
+  at: number;
+  hardcore: boolean;
+}
+
+export interface Unlocks {
+  /** Newest first. */
+  unlocks: ProfileUnlock[];
+  /** Pass it as `before` for older ones. */
+  next: number | null;
+}
+
+export interface AchievementDetail {
+  id: number;
+  author: string | null;
+  created_at: number | null;
+  modified_at: number | null;
+  unlocks: number;
+  unlocks_hardcore: number;
+  players: number;
+}
+
+export interface RecentUnlock {
+  user: string;
+  avatar_url: string;
+  at: number;
+  hardcore: boolean;
+}
+
+/** Someone who has every achievement of a game, in hardcore mode. */
+export interface Master {
+  user: string;
+  avatar_url: string;
+  at: number;
+}
+
+export interface Comment {
+  user: string;
+  avatar_url: string;
+  at: number;
+  text: string;
+}
+
+export interface Comments {
+  /** Newest first. */
+  comments: Comment[];
+  total: number;
+  /** Pass it as `offset` for older ones. */
+  next: number | null;
+}
+
+export interface Week {
+  achievement: Achievement;
+  ra: RaGame;
+  console_name: string;
+  starts_at: number | null;
+}
+
+/** Skips what the daemon remembers. */
+export interface Fresh {
+  fresh?: boolean;
 }
 
 export interface Session {
@@ -125,6 +226,8 @@ export interface Status {
   sessions: Session[];
   server: ServerState;
   warnings: string[];
+  /** Other people's comments and unlocks may be shown. One constant in the engine decides. */
+  community: boolean;
 }
 
 export interface QuiverGame {
@@ -163,6 +266,17 @@ export interface Methods {
   "daemon.shutdown": [void, null];
   "account.login": [{ username: string; password: string }, Account];
   "account.logout": [void, null];
+  "account.set_web_key": [{ key: string | null }, Account];
+  "profile.get": [Fresh, Profile];
+  "profile.games": [Fresh, ProfileGame[]];
+  "profile.unlocks": [Fresh & { before?: number }, Unlocks];
+  "ra.set": [Fresh & { game_id: number }, AchievementSet];
+  "achievement.detail": [Fresh & { id: number; game_id: number }, AchievementDetail];
+  "achievement.recent": [Fresh & { id: number }, RecentUnlock[]];
+  "achievement.comments": [Fresh & { id: number; offset?: number }, Comments];
+  "ra.comments": [Fresh & { game_id: number; offset?: number }, Comments];
+  "ra.masters": [Fresh & { game_id: number }, Master[]];
+  "achievement.week": [Fresh, Week | null];
   "library.list": [void, Game[]];
   "library.add": [NewGame, Game];
   "library.link_rom": [{ id: string; path: string }, Game];
@@ -202,5 +316,6 @@ export type Connection =
 
 export type ErrorCode =
   | "bad_request" | "not_found" | "not_logged_in" | "auth_failed" | "network" | "io" | "unsupported"
+  | "no_web_key"
   /** Ours, not the daemon's: nobody answered. */
   | "daemon_down";
