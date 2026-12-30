@@ -27,6 +27,7 @@ const SLOW_METHODS: &[&str] = &[
     "profile.unlocks",
     "ra.set",
     "achievement.detail",
+    "achievement.recent",
     "achievement.comments",
     "achievement.week",
     "library.add",

@@ -1315,20 +1315,35 @@ fn games_and_achievements_are_shown_without_their_logic() {
     assert_eq!(c.error("ra.set", json!({"game_id": 4})), "not_found");
     assert_eq!(c.error("ra.set", json!({})), "bad_request");
 
-    let d = c.ok("achievement.detail", json!({"id": 900_200}));
-    assert_eq!((&d["id"], &d["author"]), (&json!(900_200), &json!("Mock")));
-    assert_eq!(d["ra"]["icon_url"], format!("{url}/Images/9002.png"));
-    assert_eq!(
-        (&d["unlocks"], &d["players"]),
-        (&json!(17_683), &json!(18_420))
+    // The set was just read, and it knows all of this.
+    let asked = w.server.requests().len();
+    let d = c.ok(
+        "achievement.detail",
+        json!({"id": 900_200, "game_id": 9002}),
     );
-    assert_eq!(d["created_at"], 1_707_557_400_000_i64);
-    let recent = d["recent"].as_array().unwrap();
+    assert_eq!(
+        d,
+        json!({"id": 900_200, "author": "Mock", "created_at": 1_707_557_400_000_i64,
+            "modified_at": 1_707_557_400_000_i64, "unlocks": 17_683, "unlocks_hardcore": 8841, "players": 18_420})
+    );
+    assert_eq!(w.server.requests().len(), asked);
+    for (id, game) in [(1, 9002), (900_200, 4)] {
+        let p = json!({"id": id, "game_id": game});
+        assert_eq!(c.error("achievement.detail", p), "not_found");
+    }
+    assert_eq!(
+        c.error("achievement.detail", json!({"id": 900_200})),
+        "bad_request"
+    );
+
+    assert_eq!(c.ok("daemon.status", json!({}))["community"], true);
+    let recent = c.ok("achievement.recent", json!({"id": 900_200}));
+    let recent = recent.as_array().unwrap();
     assert_eq!(recent.len(), 12);
     assert!(recent.is_sorted_by_key(|u| -u["at"].as_i64().unwrap()));
     let user = recent[0]["user"].as_str().unwrap();
     assert_eq!(recent[0]["avatar_url"], format!("{url}/UserPic/{user}.png"));
-    assert_eq!(c.error("achievement.detail", json!({"id": 1})), "not_found");
+    assert_eq!(c.error("achievement.recent", json!({"id": 1})), "not_found");
     said.push(d);
 
     // 45 comments by people and one by the site, the oldest.
@@ -1556,6 +1571,48 @@ fn web_answers_are_kept_until_something_changes_them() {
 }
 
 #[test]
+fn other_peoples_activity_is_not_even_asked_for() {
+    let mut w = World::new("community");
+    // Any server but one on this machine. The name exists nowhere, and every attempt to reach
+    // it ends at this proxy, which hangs up.
+    let proxy = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", proxy.local_addr().unwrap());
+    let attempts = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = attempts.clone();
+    std::thread::spawn(move || {
+        for _ in proxy.incoming() {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    });
+    w.env = vec![
+        ("UNLOCKD_RA_HOST", "https://ra.invalid".into()),
+        ("HTTPS_PROXY", address.into()),
+    ];
+    let login = json!({"username": "demo", "token": "t", "web_key": mock::WEB_KEY, "account": {
+        "username": "demo", "display_name": "demo", "avatar_url": null, "points": 1, "softcore_points": 2}});
+    fs::create_dir_all(w.path("data")).unwrap();
+    fs::write(w.path("data/credentials.json"), login.to_string()).unwrap();
+    w.start();
+    let mut c = w.client();
+    let attempts = || attempts.load(std::sync::atomic::Ordering::SeqCst);
+    wait_for("the login check", || {
+        c.ok("daemon.status", json!({}))["server"] == "offline"
+    });
+    assert_eq!(c.ok("daemon.status", json!({}))["community"], false);
+    let before = attempts();
+    assert!(before > 0);
+    let p = json!({"id": 101, "fresh": true});
+    for method in ["achievement.recent", "achievement.comments"] {
+        assert_eq!(c.error(method, p.clone()), "unsupported");
+    }
+    assert_eq!(attempts(), before);
+    // The rest of the web API is not affected.
+    let p = json!({"id": 101, "game_id": 9001});
+    assert_eq!(c.error("achievement.detail", p), "network");
+    assert_eq!(attempts(), before + 1);
+}
+
+#[test]
 fn the_web_api_is_asked_one_question_at_a_time() {
     let mut w = World::new("web-lane");
     w.collection();
@@ -1590,18 +1647,18 @@ fn the_web_api_is_asked_one_question_at_a_time() {
     let mut c = w.client();
     w.server.throttle(1, 1);
     let start = Instant::now();
-    c.ok("achievement.detail", json!({"id": 900_200}));
+    c.ok("achievement.recent", json!({"id": 900_200}));
     assert!(start.elapsed() >= Duration::from_secs(1));
     // Too long for a person: an answer at once, and peace for the server.
     w.server.throttle(1, 3600);
     let start = Instant::now();
     assert_eq!(
-        c.error("achievement.detail", json!({"id": 900_201})),
+        c.error("achievement.recent", json!({"id": 900_201})),
         "network"
     );
     let sent = w.server.requests().len();
     assert_eq!(
-        c.error("achievement.detail", json!({"id": 900_201})),
+        c.error("achievement.recent", json!({"id": 900_201})),
         "network"
     );
     assert!(start.elapsed() < Duration::from_secs(2));

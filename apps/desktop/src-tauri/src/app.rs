@@ -24,6 +24,7 @@ const METHODS: &[&str] = &[
     "profile.unlocks",
     "ra.set",
     "achievement.detail",
+    "achievement.recent",
     "achievement.comments",
     "achievement.week",
     "library.list",

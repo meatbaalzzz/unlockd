@@ -23,7 +23,9 @@ use unlockd_engine::web::{Web, WebKey};
 use unlockd_engine::{Credentials, Engine, EngineConfig, SessionInfo};
 use unlockd_types::{Account, Game, ServerState, Session, Settings};
 
-use self::profile::{AchievementParams, CommentParams, Fresh, SetParams, UnlockParams};
+use self::profile::{
+    AchievementParams, CommentParams, DetailParams, Fresh, SetParams, UnlockParams,
+};
 use self::requests::LoginParams;
 use crate::error::{ApiError, ApiResult, Code};
 use crate::library::{Library, PortKey, StoredGame};
@@ -330,7 +332,8 @@ impl Handler for App {
             "profile.games" => to_value(self.profile_games(params::<Fresh>(p)?)?),
             "profile.unlocks" => to_value(self.unlocks(params::<UnlockParams>(p)?)?),
             "ra.set" => to_value(self.ra_set(params::<SetParams>(p)?)?),
-            "achievement.detail" => to_value(self.detail(params::<AchievementParams>(p)?)?),
+            "achievement.detail" => to_value(self.detail(params::<DetailParams>(p)?)?),
+            "achievement.recent" => to_value(self.recent(params::<AchievementParams>(p)?)?),
             "achievement.comments" => to_value(self.comments(params::<CommentParams>(p)?)?),
             "achievement.week" => to_value(self.week(params::<Fresh>(p)?)?),
             "library.list" => to_value(lock(&self.state).games()),

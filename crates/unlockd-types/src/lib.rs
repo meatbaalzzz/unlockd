@@ -208,7 +208,7 @@ pub struct Unlocks {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Unlocker {
+pub struct RecentUnlock {
     pub user: String,
     pub avatar_url: String,
     pub at: i64,
@@ -218,15 +218,12 @@ pub struct Unlocker {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AchievementDetail {
     pub id: u32,
-    pub ra: RaGame,
     pub author: Option<String>,
     pub created_at: Option<i64>,
     pub modified_at: Option<i64>,
     pub unlocks: u32,
     pub unlocks_hardcore: u32,
     pub players: u32,
-    /// Newest first.
-    pub recent: Vec<Unlocker>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -412,6 +409,9 @@ pub struct Status {
     /// Problems the user should know about, such as a damaged file that was set aside.
     #[serde(default)]
     pub warnings: Vec<String>,
+    /// Other people's activity may be shown.
+    #[serde(default)]
+    pub community: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

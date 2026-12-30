@@ -9,7 +9,8 @@ use serde_json::Value;
 use unlockd_engine::EngineError;
 use unlockd_engine::web::{Access, Ask, WebKey};
 use unlockd_types::{
-    Account, AchievementDetail, AchievementSet, Comments, Profile, ProfileGame, Unlocks, Week,
+    Account, AchievementDetail, AchievementSet, Comments, Profile, ProfileGame, RecentUnlock,
+    Unlocks, Week,
 };
 use zeroize::Zeroizing;
 
@@ -110,11 +111,18 @@ impl App {
         self.web(p.fresh, |ask| ask.set(p.game_id))
     }
 
-    pub(super) fn detail(&self, p: AchievementParams) -> ApiResult<AchievementDetail> {
-        self.web(p.fresh, |ask| ask.detail(p.id))
+    pub(super) fn detail(&self, p: DetailParams) -> ApiResult<AchievementDetail> {
+        self.web(p.fresh, |ask| ask.detail(p.id, p.game_id))
+    }
+
+    pub(super) fn recent(&self, p: AchievementParams) -> ApiResult<Vec<RecentUnlock>> {
+        // Before looking for a key, which would not help.
+        self.web.community()?;
+        self.web(p.fresh, |ask| ask.recent(p.id))
     }
 
     pub(super) fn comments(&self, p: CommentParams) -> ApiResult<Comments> {
+        self.web.community()?;
         self.web(p.fresh, |ask| ask.comments(p.id, p.offset.unwrap_or(0)))
     }
 
@@ -175,6 +183,14 @@ pub(super) struct UnlockParams {
 
 #[derive(Deserialize)]
 pub(super) struct SetParams {
+    game_id: u32,
+    #[serde(default)]
+    fresh: bool,
+}
+
+#[derive(Deserialize)]
+pub(super) struct DetailParams {
+    id: u32,
     game_id: u32,
     #[serde(default)]
     fresh: bool,

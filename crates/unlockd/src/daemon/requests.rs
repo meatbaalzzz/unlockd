@@ -48,6 +48,7 @@ impl App {
             sessions: st.sessions.values().map(|s| st.session(s)).collect(),
             server: st.server,
             warnings,
+            community: self.web.community().is_ok(),
         }
     }
 

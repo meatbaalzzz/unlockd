@@ -6,10 +6,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use unlockd_types::{
     Achievement, AchievementDetail, AchievementSet, AchievementType, Award, Comment, Comments,
-    Console, Profile, ProfileGame, ProfileUnlock, RaGame, Rank, Unlocker, Unlocks, Week,
+    Console, Profile, ProfileGame, ProfileUnlock, RaGame, Rank, RecentUnlock, Unlocks, Week,
 };
 
-use super::wire::{Earned, GameInfo, Named, Progress, Talk, Unlocked, User};
+use super::wire::{Earned, GameInfo, Named, Progress, Talk, Unlockers, User, Weekly};
 use super::{Ask, BUSY, Web};
 use crate::EngineError;
 
@@ -393,16 +393,33 @@ impl Ask<'_> {
         Ok(set)
     }
 
-    pub fn detail(&self, id: u32) -> Result<AchievementDetail, EngineError> {
+    pub fn detail(&self, id: u32, game: u32) -> Result<AchievementDetail, EngineError> {
+        let info = self.info(game)?;
+        let a = info.achievements.iter().find(|a| a.id == id && id != 0);
+        let a = a.ok_or_else(not_found)?;
+        Ok(AchievementDetail {
+            id,
+            author: some(&a.author),
+            created_at: a.created.0,
+            modified_at: a.modified.0,
+            unlocks: a.holders,
+            unlocks_hardcore: a.holders_hardcore,
+            players: info.players,
+        })
+    }
+
+    pub fn recent(&self, id: u32) -> Result<Vec<RecentUnlock>, EngineError> {
+        self.web.community()?;
         // Some more than are shown, because a player may be in it once for each mode.
         let query = [("a", id.to_string()), ("c", "50".into()), ("o", "0".into())];
         let query = query.each_ref().map(|(k, v)| (*k, v.as_str()));
-        let d: Arc<Unlocked> = self.get("GetAchievementUnlocks", &query, PLAYER, self.since)?;
-        if d.achievement.id == 0 {
+        let answer: Arc<Unlockers> =
+            self.get("GetAchievementUnlocks", &query, PLAYER, self.since)?;
+        if answer.achievement.id == 0 {
             return Err(not_found());
         }
-        let mut recent: Vec<Unlocker> = Vec::new();
-        for row in &d.recent {
+        let mut recent: Vec<RecentUnlock> = Vec::new();
+        for row in &answer.rows {
             let (false, Some(at)) = (row.user.is_empty(), row.at.0) else {
                 continue;
             };
@@ -411,7 +428,7 @@ impl Ask<'_> {
                     known.hardcore |= row.hardcore;
                     known.at = known.at.max(at);
                 }
-                None => recent.push(Unlocker {
+                None => recent.push(RecentUnlock {
                     user: row.user.clone(),
                     avatar_url: self.web.avatar(&row.user),
                     at,
@@ -421,24 +438,11 @@ impl Ask<'_> {
         }
         recent.sort_by_key(|u| std::cmp::Reverse(u.at));
         recent.truncate(RECENT);
-        // This answer has no picture of the game.
-        let icon = self.progression(d.game.id).map(|g| g.icon.clone());
-        Ok(AchievementDetail {
-            id: d.achievement.id,
-            ra: self
-                .web
-                .game(d.game.id, &d.game.title, &icon.unwrap_or_default()),
-            author: some(&d.achievement.author),
-            created_at: d.achievement.created.0,
-            modified_at: d.achievement.modified.0,
-            unlocks: d.unlocks,
-            unlocks_hardcore: d.unlocks_hardcore,
-            players: d.players,
-            recent,
-        })
+        Ok(recent)
     }
 
     pub fn comments(&self, id: u32, offset: u32) -> Result<Comments, EngineError> {
+        self.web.community()?;
         let (id, count, from) = (id.to_string(), COMMENTS.to_string(), offset.to_string());
         let query = [
             ("i", id.as_str()),
@@ -470,7 +474,7 @@ impl Ask<'_> {
     }
 
     pub fn week(&self) -> Result<Option<Week>, EngineError> {
-        let week: Arc<Unlocked> = self.get("GetAchievementOfTheWeek", &[], PLAYER, self.since)?;
+        let week: Arc<Weekly> = self.get("GetAchievementOfTheWeek", &[], PLAYER, self.since)?;
         let a = &week.achievement;
         if a.id == 0 {
             return Ok(None);

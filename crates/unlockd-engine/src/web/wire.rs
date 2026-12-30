@@ -311,20 +311,23 @@ wire! {
         badge: String = "badgename",
         kind: String = "type",
         order: u32 = "displayorder",
+        author: String = "author",
+        created: When = "datecreated",
+        modified: When = "datemodified",
         holders: u32 = "numawarded",
+        holders_hardcore: u32 = "numawardedhardcore",
         earned: When = "dateearned",
         earned_hardcore: When = "dateearnedhardcore",
     }
-    /// `GetAchievementUnlocks` and `GetAchievementOfTheWeek`.
-    Unlocked {
+    /// `GetAchievementOfTheWeek`. It also lists who unlocked it: their names are left out here
+    /// for the same reason as achievement logic.
+    Weekly {
         achievement: Subject = "achievement",
         console: Named = "console",
         game: Named = "game",
         unlocks: u32 = "unlockscount",
-        unlocks_hardcore: u32 = "unlockshardcorecount",
         players: u32 = "totalplayers",
         starts_at: When = "startat",
-        recent: Vec<UnlockRow> = "unlocks",
     }
     Subject {
         id: u32 = "id",
@@ -332,15 +335,18 @@ wire! {
         description: String = "description",
         points: u32 = "points",
         kind: String = "type",
-        author: String = "author",
-        created: When = "datecreated",
-        modified: When = "datemodified",
+    }
+    /// `GetAchievementUnlocks`. Community.
+    Unlockers {
+        achievement: Named = "achievement",
+        rows: Vec<UnlockRow> = "unlocks",
     }
     UnlockRow {
         user: String = "user",
         at: When = "dateawarded",
         hardcore: bool = "hardcoremode",
     }
+    /// `GetComments`. Community.
     Talk {
         total: u32 = "total",
         rows: Vec<TalkRow> = "results",
