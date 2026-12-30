@@ -411,7 +411,7 @@ impl State {
                     200,
                     json!({
                         "Success": true, "User": USERNAME, "Token": self.token,
-                        "Score": 0, "SoftcoreScore": self.score(), "Messages": 0,
+                        "Score": self.score(true), "SoftcoreScore": self.score(false), "Messages": 0,
                         "Permissions": 1, "AccountType": "Registered",
                         "AvatarUrl": format!("{base}/UserPic/{USERNAME}.png"),
                     }),
@@ -471,8 +471,8 @@ impl State {
                 self.unlocks.entry(id).or_insert_with(|| now() - late);
                 let total = self.owner(id).map_or(0, |g| g.achievements.len());
                 let mut answer = json!({
-                    "Success": !again, "AchievementID": id, "Score": 0,
-                    "SoftcoreScore": self.score(),
+                    "Success": !again, "AchievementID": id, "Score": self.score(true),
+                    "SoftcoreScore": self.score(false),
                     "AchievementsRemaining": total - self.unlocks_of(game).count(),
                 });
                 if again {
@@ -503,11 +503,13 @@ impl State {
             .filter(move |(id, _)| self.owner(*id).is_some_and(|g| g.id == game_id))
     }
 
-    fn score(&self) -> u32 {
+    /// Points in one mode. Those of hardcore unlocks are not casual points too.
+    fn score(&self, hardcore: bool) -> u32 {
         self.games
             .iter()
             .flat_map(|g| &g.achievements)
             .filter(|a| self.unlocks.contains_key(&a.id))
+            .filter(|a| self.hardcore.contains_key(&a.id) == hardcore)
             .map(|a| a.points)
             .sum()
     }
