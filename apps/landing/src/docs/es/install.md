@@ -1,37 +1,33 @@
 ---
 title: Instalar Unlockd
-description: Cómo compilar e instalar Unlockd en Arch Linux y otras distribuciones, actualizarlo y quitarlo.
+description: Cómo instalar Unlockd en Arch Linux y otras distribuciones, compilarlo tú, actualizarlo y quitarlo.
 ---
-Todavía no se ha publicado ninguna versión. Hasta entonces, la única forma de probar Unlockd es compilarlo tú.
-
-> **No conectes todavía tu cuenta a una versión compilada por ti.** Antes, RetroAchievements tiene que reconocer a Unlockd. Todo lo demás se puede ver sin cuenta: pulsa **Omitir** en la primera pantalla.
+Unlockd funciona en Linux de 64 bits. Es una versión alfa: RetroAchievements aún no lo tiene en su lista de clientes reconocidos y, de momento, ningún port publicado funciona con él.
 
 ## Arch Linux, CachyOS, Manjaro
 
-El repositorio tiene una receta que crea un paquete normal, así que pacman puede actualizarlo y quitarlo.
+Unlockd está en el AUR. Con un ayudante como `paru` o `yay`:
 
-1. Instala las herramientas de compilación:
+```sh
+paru -S unlockd-bin
+```
 
-   ```sh
-   sudo pacman -S --needed base-devel git
-   ```
+Ya lo tienes en tu menú de aplicaciones. `paru` o `yay` lo actualizan con el resto del sistema.
 
-2. Descarga la receta en una carpeta vacía:
+## Otras distribuciones: AppImage
 
-   ```sh
-   mkdir unlockd-git && cd unlockd-git
-   curl -O https://raw.githubusercontent.com/meatbaalzzz/unlockd/main/packaging/aur/unlockd-git/PKGBUILD
-   ```
-
-3. Compila e instala. Tarda unos minutos y descarga lo que necesita:
+1. Descarga el archivo que termina en `.AppImage` de la [última versión](https://github.com/meatbaalzzz/unlockd/releases/latest).
+2. Dale permiso para ejecutarse. En casi todos los gestores de archivos está en **Propiedades**. En una terminal:
 
    ```sh
-   makepkg -si
+   chmod +x Unlockd-*.AppImage
    ```
 
-Unlockd ya está en tu menú de aplicaciones. Para actualizarlo, vuelve a ejecutar `makepkg -si` en la misma carpeta.
+3. Ábrelo. Para actualizar, descarga el archivo nuevo, sustituye el anterior y ejecuta una vez `./Unlockd-*.AppImage ctl shutdown`.
 
-## Otras distribuciones
+Necesita un sistema más o menos tan reciente como Ubuntu 24.04.
+
+## Compilarlo tú
 
 Necesitas Rust estable, un compilador de C, Node.js 22 o posterior y los archivos de desarrollo de WebKitGTK 4.1 y gtk-layer-shell.
 
@@ -65,7 +61,9 @@ Necesitas Rust estable, un compilador de C, Node.js 22 o posterior y los archivo
 ```sh
 unlockctl autostart off
 unlockctl shutdown
-sudo pacman -R unlockd-git
+sudo pacman -R unlockd-bin
 ```
+
+Con la AppImage, pon su archivo delante, como en `./Unlockd-*.AppImage ctl shutdown`, y después bórrala.
 
 Tus ajustes y tu biblioteca se quedan en `~/.config/unlockd` y `~/.local/share/unlockd`. Borra las dos carpetas si no las quieres. Tus logros están en tu cuenta de RetroAchievements, así que no se pierden.

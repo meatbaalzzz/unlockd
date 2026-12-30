@@ -4,10 +4,10 @@ export const SDK = `${REPO}/tree/main/port-sdk`;
 export const ISSUES = `${REPO}/issues`;
 
 /**
- * SWITCH HERE when there is something to download. While this is null every primary button
- * goes to the repository and the page says there is no release. Give it a URL and the
- * buttons, the note under them and the structured data change to a download.
+ * Always the newest published release. If there is ever none, set it to null: every primary button
+ * then goes to the repository and the page says there is no release. With a URL, the
+ * buttons, the note under them and the structured data offer the download.
  */
-export const DOWNLOAD_URL: string | null = null;
+export const DOWNLOAD_URL: string | null = `${REPO}/releases/latest`;
 
 export type Lang = "en" | "es";

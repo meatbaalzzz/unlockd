@@ -19,7 +19,9 @@ Cuando un comando pide un juego, basta con parte de su nombre.
 
 ```sh
 unlockctl login tu_usuario       # pide la contraseña sin mostrarla
-unlockctl logout
+unlockctl web-key                # pide tu clave de la API web, para el perfil
+unlockctl profile                # tus puntos y tus juegos
+unlockctl logout                 # olvida la sesión y la clave
 ```
 
 ## Tu biblioteca

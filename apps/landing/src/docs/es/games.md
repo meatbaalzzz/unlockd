@@ -41,9 +41,11 @@ Debajo de cada carátula ves tu progreso, o lo único que falta.
 
 ## Ver sus logros
 
-Pulsa una carátula para ver el set entero. Puedes verlo en cuadrícula o en lista, y filtrar los que tienes y los que te faltan.
+Pulsa una carátula para abrir la página del juego. **A tu alcance** te propone a por cuáles ir. Debajo está el set entero, en muro o en lista, y puedes filtrarlo y ordenarlo. El marco de cada insignia dice lo rara que es.
 
-![La ventana de un juego, con su progreso y sus logros](../../assets/docs/es/game.webp)
+Pulsa un logro para ver qué pide y cuántos jugadores lo tienen. Con las flechas del teclado pasas al siguiente.
+
+![La página de un juego, con lo que tienes a tu alcance y sus logros](../../assets/docs/es/game.webp)
 
 ## Desvincular un juego
 

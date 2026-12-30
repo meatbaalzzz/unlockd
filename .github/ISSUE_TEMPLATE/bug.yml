@@ -34,7 +34,7 @@ body:
     id: install
     attributes:
       label: How you installed it
-      options: [AppImage, AUR (unlockd-bin), AUR (unlockd-git), Built from source, Other]
+      options: [AppImage, AUR (unlockd-bin), Built from source, Other]
     validations:
       required: true
   - type: input

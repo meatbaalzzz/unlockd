@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="#what-works-today"><img src="https://img.shields.io/badge/status-early_development-ff6b3d?style=flat-square&labelColor=1c1f27" alt="Status: early development"></a>
+  <a href="#what-works-today"><img src="https://img.shields.io/badge/status-alpha-ff6b3d?style=flat-square&labelColor=1c1f27" alt="Status: alpha"></a>
   <a href="https://github.com/meatbaalzzz/unlockd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/meatbaalzzz/unlockd/ci.yml?branch=main&style=flat-square&label=tests&labelColor=1c1f27&color=4ed08a" alt="State of the tests on main"></a>
   <img src="https://img.shields.io/badge/platform-Linux-f4c34e?style=flat-square&labelColor=1c1f27" alt="Platform: Linux">
   <a href="#playing-fair"><img src="https://img.shields.io/badge/mode-casual_only-53b8ea?style=flat-square&labelColor=1c1f27" alt="Mode: casual only"></a>
@@ -32,9 +32,23 @@ library and choose how achievements look. Log in once, link your games, and play
 something, a notification appears over the game.
 
 > [!IMPORTANT]
-> **There is no release yet, and no released port works with Unlockd today.** Please do not connect
-> your RetroAchievements account to a build of your own: RetroAchievements has to recognise Unlockd
-> first. Until then you can [try it against a simulated server](#try-it-without-an-account).
+> **Unlockd is an alpha, and no released port works with it yet.** Today you can connect your account,
+> look at your profile and get your library ready. Games will unlock achievements as their ports add
+> support. So far it has only been tested against a simulated server, and RetroAchievements does not
+> list it among the clients it recognises yet.
+
+## Install
+
+On Arch Linux, CachyOS and others with the AUR:
+
+```sh
+paru -S unlockd-bin
+```
+
+On other distributions, download the AppImage from the
+[latest release](https://github.com/meatbaalzzz/unlockd/releases/latest). The
+[install guide](https://meatbaalzzz.github.io/unlockd/docs/install/) has the details, and how to
+build it yourself.
 
 <p align="center">
   <img src="apps/landing/src/assets/docs/en/library.webp" width="100%" alt="The library: a grid of pixel art covers, each with its progress or the one thing it still needs.">
@@ -42,8 +56,8 @@ something, a notification appears over the game.
 
 <table>
   <tr>
-    <td width="50%"><img src="apps/landing/src/assets/docs/en/game.webp" alt="A game, with its progress and a wall of badges: earned ones in colour, the rest in grey."></td>
-    <td width="50%"><img src="apps/landing/src/assets/docs/en/notifications.webp" alt="Notification settings, with a live preview over a pixel art level."></td>
+    <td width="50%"><img src="apps/landing/src/assets/docs/en/profile.webp" alt="The profile: the rarest achievements stand framed on a ledge, over the games that are closest to completion."></td>
+    <td width="50%"><img src="apps/landing/src/assets/docs/en/game.webp" alt="A game, with what is within reach and a wall of badges framed by rarity: earned ones in colour, the rest in grey."></td>
   </tr>
 </table>
 
@@ -78,12 +92,12 @@ Colour means it is built and passes its tests. Grey is still locked.
 |:-:|---|---|---|
 | <img src=".github/readme/link-cable.svg" width="48" alt=""> | **Memory contract and port SDK** | Built | One C header, MIT. Any port can include it |
 | <img src=".github/readme/save-battery.svg" width="48" alt=""> | **From memory to unlock** | Built | Tested end to end with a demo port and a simulated server |
-| <img src=".github/readme/hand-drawn-map.svg" width="48" alt=""> | **Desktop app** | Built | Library, achievements and settings, in English and Spanish |
+| <img src=".github/readme/hand-drawn-map.svg" width="48" alt=""> | **Desktop app** | Built | Library, profile, achievements by rarity and settings, in English and Spanish |
 | <img src=".github/readme/memory-card.svg" width="48" alt=""> | **Import from Quiver** | Built | You can also add games by hand |
 | <img src=".github/readme/small-key.svg" width="48" alt=""> | **Desktop notifications** | Built | What you get on GNOME and X11 |
+| <img src=".github/readme/four-am.svg" width="48" alt=""> | **First release** | Alpha | AppImage and AUR |
 | <img src=".github/readme/channel-three-locked.svg" width="48" alt=""> | **Notifications over fullscreen games** | In progress | For Hyprland, Sway and KDE. Tested only on Sway so far |
 | <img src=".github/readme/secret-exit-locked.svg" width="48" alt=""> | **A real game** | Next | There is an [adapter for snesrecomp](integrations/snesrecomp/README.md), not tested inside a real port yet |
-| <img src=".github/readme/four-am-locked.svg" width="48" alt=""> | **First release** | Waiting | Not before RetroAchievements recognises Unlockd as a client |
 | <img src=".github/readme/boss-door-locked.svg" width="48" alt=""> | **Hardcore and leaderboards** | Not planned | Casual mode only. There is no hidden switch |
 
 [The plan](docs/PLAN.md) has the details, in Spanish.
@@ -99,8 +113,8 @@ rules, and a change that breaks one is [not merged](CONTRIBUTING.md#retroachieve
 - **Achievement logic is never stored or shared.** It stays in memory while you play. It never
   reaches the disk, the logs or the interface.
 - **It says who it is.** Requests to RetroAchievements carry `Unlockd/<version>`.
-- **Your password is never stored.** It is used once to log in. Only the login token stays, in a
-  file that only your user can read.
+- **Your password is never stored.** It is used once to log in. Only the login token stays, and your
+  web API key if you add one, in a file that only your user can read.
 - **It never reads another program's memory.** The port decides what to share.
 - **You bring the games.** Unlockd does not include, link to or look for games or ROMs.
 
@@ -169,8 +183,8 @@ pkill mock-ra
 
 </details>
 
-To build the app as well, follow the [install guide](https://meatbaalzzz.github.io/unlockd/docs/install/)
-and press **Skip** when it asks for your account.
+To open the app against the same server, run `unlockd-app` in that terminal before you finish. The
+[install guide](https://meatbaalzzz.github.io/unlockd/docs/install/) says how to get it.
 
 ## Contributing
 

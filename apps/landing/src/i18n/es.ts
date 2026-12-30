@@ -4,7 +4,7 @@ export const es: Copy = {
   meta: {
     title: "Unlockd: RetroAchievements para ports nativos de PC",
     description:
-      "App libre para Linux que conecta tu cuenta de RetroAchievements con recomps y decomps de PC. En desarrollo temprano, solo modo casual, y el juego lo pones tú.",
+      "App libre para Linux que conecta tu cuenta de RetroAchievements con recomps y decomps de PC. En fase alfa, solo modo casual, y el juego lo pones tú.",
     ogAlt: "Un paisaje pixelado, mitad gris y mitad en color, bajo las palabras Logros para los juegos que salieron del emulador.",
   },
   skip: "Saltar al contenido",
@@ -147,7 +147,7 @@ export const es: Copy = {
   },
   end: {
     h2: "La primera de verdad sigue en gris",
-    body: "El siguiente paso es un juego real desbloqueando un logro real. Si mantienes un port, puede ser el tuyo. Si juegas, sigue el repositorio: las versiones aparecerán allí primero.",
+    body: "El siguiente paso es un juego real desbloqueando un logro real. Si mantienes un port, puede ser el tuyo. Si juegas, sigue el repositorio: aparecerá allí primero.",
     ask: "Proponer un port",
   },
   footer: {

@@ -28,6 +28,17 @@ Escoge el estilo que más te guste. La esquina, el tamaño y lo demás puedes ca
 
 No hace falta que dejes la app abierta. El servicio sigue en segundo plano cuando cierras la ventana.
 
+## Mira tu perfil
+
+![El perfil, con los logros más raros sobre una repisa y los juegos que están más cerca de completarse](../../assets/docs/es/profile.webp)
+
+En **Perfil** están tus logros más raros, los juegos que estás a punto de completar y todo lo que has desbloqueado. Para verlo entero, Unlockd necesita tu clave de la API web, que no es tu contraseña:
+
+1. En retroachievements.org, abre tus ajustes y copia la clave de la sección **Keys**.
+2. En Unlockd, abre **Perfil**, pégala y pulsa **Comprobar y guardar**.
+
+La clave es opcional. Los logros se desbloquean sin ella.
+
 ## Que arranque con tu ordenador
 
 Activa **Ajustes**, **General**, **Arrancar al iniciar sesión**. Así puedes olvidarte de Unlockd: estará ahí cuando se abra un juego.

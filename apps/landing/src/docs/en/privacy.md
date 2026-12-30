@@ -10,6 +10,7 @@ Unlockd has no servers and no statistics of its own. It talks to RetroAchievemen
 |---|---|---|
 | RetroAchievements | Your username and password | Once, when you connect your account |
 | RetroAchievements | Your login token, the fingerprint of the ROM and the achievements you earn | While you play or look at a game |
+| RetroAchievements | Your web API key, if you add one | When you look at your profile, a game or an achievement |
 | The site that hosts a cover | A request for the image | When Quiver gives one for a game |
 
 It never sends your ROMs, your files or the memory of the game.
@@ -20,9 +21,9 @@ It never sends your ROMs, your files or the memory of the game.
 |---|---|
 | `~/.config/unlockd/settings.json` | Your settings |
 | `~/.local/share/unlockd/library.json` | Your games and where they are |
-| `~/.local/share/unlockd/credentials.json` | Your username and login token. Only your user can read it |
+| `~/.local/share/unlockd/credentials.json` | Your username, login token and web API key. Only your user can read it |
 
-Your password is never written to disk. **Settings**, **Account**, **Disconnect** deletes the token.
+Your password is never written to disk. **Settings**, **Account**, **Disconnect** deletes the token and the key.
 
 ## What it does not do
 
