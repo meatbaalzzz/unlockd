@@ -289,7 +289,20 @@ pub struct Session {
     pub dropped_frames: u64,
     pub unlocked: u32,
     pub total: u32,
+    /// Challenges the player is in the middle of, oldest first.
+    #[serde(default)]
+    pub challenges: Vec<Challenge>,
     pub started_at: i64,
+}
+
+/// An achievement that can be earned right now: everything its author asks for is met except
+/// the last step. It ends when it is earned or when the player fails it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Challenge {
+    pub id: u32,
+    pub title: String,
+    pub description: String,
+    pub badge_url: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -340,6 +353,46 @@ pub struct OverlaySettings {
     pub scale: f32,
     pub duration_ms: u32,
     pub sound: bool,
+    /// Loudness of the sound, from 0 to 1.
+    pub volume: f32,
+    /// Turns the game down while the sound plays.
+    pub duck: bool,
+    pub challenges: ChallengeSettings,
+}
+
+/// How much of a challenge is on screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChallengeDetail {
+    Badge,
+    Title,
+    Full,
+}
+
+/// How the challenges in progress look over the game.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChallengeSettings {
+    pub enabled: bool,
+    pub position: Corner,
+    /// `None` follows the notification.
+    pub theme: Option<ToastTheme>,
+    pub detail: ChallengeDetail,
+    pub opacity: f32,
+    pub scale: f32,
+}
+
+impl Default for ChallengeSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            position: Corner::BottomRight,
+            theme: None,
+            detail: ChallengeDetail::Title,
+            opacity: 0.85,
+            scale: 1.0,
+        }
+    }
 }
 
 impl Default for OverlaySettings {
@@ -352,6 +405,9 @@ impl Default for OverlaySettings {
             scale: 1.0,
             duration_ms: 5000,
             sound: true,
+            volume: 0.85,
+            duck: false,
+            challenges: ChallengeSettings::default(),
         }
     }
 }
@@ -364,6 +420,10 @@ impl OverlaySettings {
         self.opacity = fix(self.opacity, 0.3, 1.0, 0.95);
         self.scale = fix(self.scale, 0.75, 1.5, 1.0);
         self.duration_ms = self.duration_ms.clamp(2000, 10_000);
+        self.volume = fix(self.volume, 0.0, 1.0, 0.85);
+        let c = &mut self.challenges;
+        c.opacity = fix(c.opacity, 0.3, 1.0, 0.85);
+        c.scale = fix(c.scale, 0.75, 1.5, 1.0);
     }
 }
 
@@ -425,6 +485,9 @@ pub struct Status {
     /// Other people's activity may be shown.
     #[serde(default)]
     pub community: bool,
+    /// This system can turn a game down while a sound plays.
+    #[serde(default)]
+    pub can_duck: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -483,6 +546,7 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"overlay":{"theme":"dmg"}}"#).unwrap();
         assert_eq!(s.overlay.theme, ToastTheme::Dmg);
         assert_eq!(s.overlay.position, Corner::TopRight);
+        assert_eq!(s.overlay.challenges, ChallengeSettings::default());
     }
 
     #[test]
@@ -491,9 +555,15 @@ mod tests {
             opacity: f32::NAN,
             scale: 9.0,
             duration_ms: 1,
+            volume: -1.0,
+            challenges: ChallengeSettings {
+                scale: 0.0,
+                ..Default::default()
+            },
             ..Default::default()
         };
         o.clamp();
+        assert_eq!((o.volume, o.challenges.scale), (0.0, 0.75));
         assert_eq!((o.opacity, o.scale, o.duration_ms), (0.95, 1.5, 2000));
     }
 }

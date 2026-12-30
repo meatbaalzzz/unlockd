@@ -20,6 +20,8 @@ pub enum Msg {
 }
 
 const UPDATE_INTERVAL: Duration = Duration::from_secs(1);
+/// A set may turn a challenge on and off many times a second.
+const CHALLENGE_INTERVAL: Duration = Duration::from_millis(100);
 /// How often a session with nothing to do checks that its port still exists.
 const QUIET_WAIT: Duration = Duration::from_millis(250);
 const ACTIVE_WAIT: Duration = Duration::from_millis(100);
@@ -110,6 +112,7 @@ impl Session {
             dropped_frames: 0,
             unlocked: 0,
             total: 0,
+            challenges: Vec::new(),
             started_at: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_millis() as i64),
@@ -182,7 +185,12 @@ impl Session {
         let urgent = now.state != sent.state
             || now.ra != sent.ra
             || (now.unlocked, now.total) != (sent.unlocked, sent.total);
-        let due = self.sent_at.is_none_or(|t| t.elapsed() >= UPDATE_INTERVAL);
+        let interval = if now.challenges == sent.challenges {
+            UPDATE_INTERVAL
+        } else {
+            CHALLENGE_INTERVAL
+        };
+        let due = self.sent_at.is_none_or(|t| t.elapsed() >= interval);
         if (urgent || due) && now != sent {
             self.sent = self.info.clone();
             self.sent_at = Some(Instant::now());
@@ -220,6 +228,7 @@ impl Session {
 
     /// Drops the client and lets the port stop copying.
     fn release(&mut self) {
+        self.info.challenges.clear();
         if self.client.take().is_some() {
             let _ = self.port.set_attached(false);
             // Its unlocks belong to an account that is no longer connected.
@@ -309,6 +318,13 @@ impl Session {
                             achievement,
                         });
                     }
+                    Output::ChallengeShown(challenge) => {
+                        let shown = &mut self.info.challenges;
+                        if shown.iter().all(|c| c.id != challenge.id) {
+                            shown.push(challenge);
+                        }
+                    }
+                    Output::ChallengeHidden(id) => self.info.challenges.retain(|c| c.id != id),
                     Output::Completed => self.completed(),
                     Output::Notice(message) => self.info.message = Some(message),
                     Output::Refused(message) => {
@@ -487,6 +503,7 @@ impl Session {
         if !self.stopping {
             let _ = std::fs::remove_file(&self.path);
         }
+        self.info.challenges.clear();
         self.shared.retire(&self.info.port.session_id);
         self.emit(EngineEvent::SessionEnded(self.info.clone()));
         let lost = self.deliver_unlocks();

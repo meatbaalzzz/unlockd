@@ -22,7 +22,10 @@ enum {
 enum {
     UNL_EVENT_UNLOCKED = 1,
     UNL_EVENT_COMPLETED = 2,
-    UNL_EVENT_REFUSED = 3 /* the server will not take an unlock */
+    UNL_EVENT_REFUSED = 3, /* the server will not take an unlock */
+    /* Everything but the final trigger of an achievement is met: it can be earned right now. */
+    UNL_EVENT_CHALLENGE_SHOWN = 4,
+    UNL_EVENT_CHALLENGE_HIDDEN = 5 /* failed, over or earned */
 };
 
 enum { UNL_DONE_LOGIN = 1, UNL_DONE_LOAD = 2 };
@@ -68,7 +71,7 @@ typedef struct unl_callbacks {
     uint32_t (*read_memory)(void *ud, uint32_t address, uint8_t *buffer, uint32_t size);
     /* `reply` must be handed back to unl_client_reply exactly once. */
     void (*request)(void *ud, const char *url, const char *body, const char *content_type, void *reply);
-    /* `achievement` is set for UNLOCKED, `message` for REFUSED. */
+    /* `achievement` is set for UNLOCKED and the CHALLENGE events, `message` for REFUSED. */
     void (*event)(void *ud, int event, const unl_achievement *achievement, const char *message);
     void (*done)(void *ud, int what, int result, const char *message);
 } unl_callbacks;

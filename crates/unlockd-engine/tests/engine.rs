@@ -9,7 +9,7 @@ use common::{
 };
 use unlockd_engine::mock::{self, MockGame, demo_game};
 use unlockd_engine::{Credentials, EngineError, EngineEvent};
-use unlockd_types::{ServerState, SessionState};
+use unlockd_types::{Challenge, ServerState, SessionState};
 
 #[test]
 fn demo_port_earns_the_whole_set_in_casual() {
@@ -51,8 +51,8 @@ fn demo_port_earns_the_whole_set_in_casual() {
     assert!(
         updates.windows(2).all(|w| {
             let ((before, a), (after, b)) = (&w[0], &w[1]);
-            let same =
-                (a.state, &a.ra, a.unlocked, a.total) == (b.state, &b.ra, b.unlocked, b.total);
+            let same = (a.state, &a.ra, a.unlocked, a.total, &a.challenges)
+                == (b.state, &b.ra, b.unlocked, b.total, &b.challenges);
             !same || *after - *before > Duration::from_millis(950)
         }),
         "frame counters are reported once per second at most"
@@ -99,6 +99,90 @@ fn state_and_unlock_changes_are_reported_at_once() {
         _ => None,
     });
     assert!(unlocked.elapsed() < Duration::from_millis(500));
+}
+
+/// Waits until the challenges on screen are the ones with these ids.
+#[track_caller]
+fn wait_challenges(rig: &Rig, ids: &[u32]) -> Vec<Challenge> {
+    rig.wait(&format!("challenges {ids:?}"), |e| match e {
+        EngineEvent::SessionUpdated(s) if s.challenges.iter().map(|c| c.id).eq(ids.to_vec()) => {
+            Some(s.challenges.clone())
+        }
+        _ => None,
+    })
+}
+
+#[test]
+fn a_challenge_shows_while_it_can_be_earned() {
+    // Level 1 without losing the coins, and it is earned in level 2.
+    let trigger = "0xH0011>=1_R:0xH0012<d0xH0012_T:0xH0011=2";
+    let rig = Rig::new();
+    rig.server.set_games(vec![game_with(trigger)]);
+    let mut port = FakePort::new(&rig.dir.ports());
+    port.wait_attached();
+    port.ram[COINS] = 5;
+    port.play(5);
+
+    port.ram[LEVEL] = 1;
+    port.play(2);
+    let shown = wait_challenges(&rig, &[101]);
+    assert_eq!(shown[0].title, "Out the Door");
+    assert_eq!(shown[0].description, "Reach the first level");
+    assert!(shown[0].badge_url.starts_with(&rig.server.url()));
+    assert_eq!(rig.engine.sessions()[0].challenges, shown);
+
+    // Failed, and out of the level.
+    port.ram[COINS] = 4;
+    port.ram[LEVEL] = 0;
+    port.play(2);
+    wait_challenges(&rig, &[]);
+
+    // A reset of the console ends it too.
+    port.ram[LEVEL] = 1;
+    port.play(2);
+    wait_challenges(&rig, &[101]);
+    port.reset();
+    port.ram[LEVEL] = 0;
+    port.play(3);
+    wait_challenges(&rig, &[]);
+
+    port.ram[LEVEL] = 1;
+    port.play(2);
+    wait_challenges(&rig, &[101]);
+    port.ram[LEVEL] = 2;
+    port.play(2);
+    assert_eq!(rig.wait_unlock(), 101);
+    wait_challenges(&rig, &[]);
+
+    // An achievement you have is no longer a challenge.
+    port.ram[LEVEL] = 0;
+    port.play(2);
+    port.ram[LEVEL] = 1;
+    port.play(5);
+    std::thread::sleep(Duration::from_millis(150));
+    assert!(rig.engine.sessions()[0].challenges.is_empty());
+}
+
+#[test]
+fn a_challenge_ends_with_its_session() {
+    let rig = Rig::new();
+    rig.server
+        .set_games(vec![game_with("0xH0011=1_T:0xH0012=9")]);
+    let mut port = FakePort::new(&rig.dir.ports());
+    port.wait_attached();
+    port.play(2);
+    port.ram[LEVEL] = 1;
+    port.play(2);
+    wait_challenges(&rig, &[101]);
+    rig.engine.set_credentials(None);
+    wait_challenges(&rig, &[]);
+    rig.engine.set_credentials(Some(credentials()));
+    port.wait_attached();
+    port.play(2);
+    wait_challenges(&rig, &[101]);
+    port.set_word(396, 1);
+    port.announce();
+    assert!(rig.wait_end().challenges.is_empty());
 }
 
 #[test]
