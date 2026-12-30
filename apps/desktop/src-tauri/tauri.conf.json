@@ -37,6 +37,9 @@
       "../../../packages/ui/assets/icon/128.png",
       "../../../packages/ui/assets/icon/256.png",
       "../../../packages/ui/assets/icon/512.png"
-    ]
+    ],
+    "linux": {
+      "appimage": { "bundleMediaFramework": true }
+    }
   }
 }
