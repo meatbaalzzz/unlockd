@@ -57,6 +57,11 @@
   background: var(--bg);
 }
 
+/* Clear of the gold frame, which covers more of a cover this small. */
+.u-celebration .cover__name {
+  padding-inline: 15cqw 10cqw;
+}
+
 .game__intro {
   display: grid;
   align-content: start;

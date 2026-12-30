@@ -290,6 +290,11 @@
   text-wrap: balance;
 }
 
+.ach__title[data-long] {
+  font-size: var(--text-20);
+  line-height: 1.2;
+}
+
 .ach__when {
   display: grid;
   gap: 2px;

@@ -157,7 +157,7 @@ function Facts({ item }: { item: ShownItem }) {
       <div className="ach__text">
         <TierLabel tier={tier} lang={lang} />
         {/* The dialog is already called this. */}
-        <p className="ach__title" aria-hidden="true">{a.title}</p>
+        <p className="ach__title" data-long={a.title.length > 40 ? "" : undefined} aria-hidden="true">{a.title}</p>
         <p className="ach__what">{a.description}</p>
         <div className="ach__when">
           <p className="ach__points"><span className="u-count">{a.points}</span> {t("points.unit", { n: a.points })}</p>
