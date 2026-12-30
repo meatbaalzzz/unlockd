@@ -1,8 +1,10 @@
 import { BADGES, toDataUri, type BadgeData } from "@unlockd/ui";
 import { ApiError, type Listener, type Transport } from "./client";
+import { PLAYERS, REMARKS } from "./mock-data";
 import type {
-  Account, Achievement, AchievementSet, Console, DaemonEvent, Game, Kind, Methods, NewGame, QuiverGame, RaGame,
-  Session, Settings, SettingsPatch, Status, Support,
+  Account, Achievement, AchievementDetail, AchievementSet, Award, Comment, Comments, Console, DaemonEvent, Game, Kind,
+  Methods, NewGame, Profile, ProfileGame, ProfileUnlock, QuiverGame, RaGame, Session, Settings, SettingsPatch, Status, Support,
+  Unlocks, Week,
 } from "./types";
 
 /**
@@ -45,7 +47,7 @@ const SEEDS: readonly Seed[] = [
   { name: "Paper Comet", console: CONSOLES.md, kind: "recomp", support: "ready", rom: null, hours: 0.4, manual: true },
   { name: "Gravel Saints", console: CONSOLES.psx, kind: "decomp", support: "waiting", rom: "unmatched", hours: 3.5 },
   { name: "Hollow Harbor", console: CONSOLES.gc, kind: "decomp", support: "waiting", set: [22, 0], proton: true },
-  { name: "Nine Lives of Juno", console: CONSOLES.gba, kind: "port", support: "ready", set: [16, 11], hours: 7.7 },
+  { name: "Nine Lives of Juno", console: CONSOLES.gba, kind: "port", support: "ready", set: [16, 15], hours: 7.7 },
   { name: "Starling", console: CONSOLES.n64, kind: "recomp", support: "waiting", rom: "missing", hours: 1.2 },
   { name: "Under a Velvet Sun", console: CONSOLES.wiiu, kind: "port", support: "unsupported", rom: null, hours: 30, proton: true },
   { name: "Quarry Quest", console: null, kind: "unknown", support: "unknown", rom: null, manual: true },
@@ -57,8 +59,23 @@ const EXTRA: readonly Seed[] = [
   { name: "Kite Season", console: CONSOLES.gba, kind: "port", support: "waiting" },
 ];
 
+/** Played somewhere else: in the profile, not on the shelf. */
+const ELSEWHERE: readonly { name: string; console: Console; set: [total: number, unlocked: number]; award?: Award; daysAgo: number }[] = [
+  { name: "Ember and Oar", console: CONSOLES.snes, set: [27, 27], award: "completed", daysAgo: 64 },
+  { name: "Pocket Cartographer", console: CONSOLES.gba, set: [14, 13], daysAgo: 19 },
+  { name: "Night Bus to Meridian", console: CONSOLES.psx, set: [28, 21], award: "beaten-softcore", daysAgo: 41 },
+  { name: "Thimble Knights", console: CONSOLES.md, set: [22, 6], daysAgo: 118 },
+  { name: "Glass Pilot", console: CONSOLES.n64, set: [19, 19], award: "mastered", daysAgo: 230 },
+  { name: "Little Weather", console: CONSOLES.gba, set: [25, 1], daysAgo: 305 },
+];
+
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 const raId = (name: string) => 40_000 + [...name].reduce((sum, c) => sum + c.charCodeAt(0) * 7, 0);
+/** The same number for the same words, so that nothing changes between two looks. */
+const pick = (seed: number, size: number) => ((Math.imul(seed, 2654435761) >>> 0) % 9973) % size;
+const HOUR_MS = 3_600_000;
+const COMMENTS_PAGE = 20;
+const UNLOCKS_PAGE = 40;
 const uris = new Map<string, [string, string]>();
 
 function badgeUris(badge: BadgeData): [string, string] {
@@ -71,7 +88,9 @@ function badgeUris(badge: BadgeData): [string, string] {
 
 export type Scene =
   | "library" | "live" | "empty" | "slow" | "failing" | "offline" | "loggedout" | "onboarding" | "stopped" | "missing"
-  | "broken" | "starting" | "warnings" | "noquiver" | "identifying" | "noset";
+  | "broken" | "starting" | "warnings" | "noquiver" | "identifying" | "noset"
+  /** Without a web API key. */
+  | "nokey";
 
 export interface MockOptions {
   scene?: Scene;
@@ -94,7 +113,10 @@ export class MockTransport implements Transport {
   account: Account | null;
   games: Game[];
   sessions: Session[] = [];
+  /** By library id. */
   sets = new Map<string, AchievementSet>();
+  /** Sets of the games that are only in the profile, by RetroAchievements id. */
+  elsewhere = new Map<number, AchievementSet>();
   autostart = false;
   #listener: Listener | null = null;
   #serial = 0;
@@ -115,6 +137,7 @@ export class MockTransport implements Transport {
     };
     this.account = scene === "loggedout" || scene === "onboarding" ? null : this.#robin();
     this.games = scene === "empty" || scene === "onboarding" ? [] : SEEDS.map((seed, i) => this.#game(seed, i));
+    for (const { name, set, daysAgo } of ELSEWHERE) this.elsewhere.set(raId(name), this.#makeSet(name, ...set, daysAgo));
     if (scene === "live") this.play("lantern-of-ossel");
     if (scene === "identifying" || scene === "noset") {
       this.play("tidebreaker-3");
@@ -191,6 +214,86 @@ export class MockTransport implements Transport {
       this.emit({ event: "account.changed", data: null });
       return null;
     },
+    "account.set_web_key": async ({ key }) => {
+      await this.#wait(this.delay * 4);
+      if (!this.account) throw new ApiError("not_logged_in", "log in to RetroAchievements first");
+      if (key !== null) {
+        if (this.scene === "offline") throw new ApiError("network", "timed out");
+        if (key === "wrong") throw new ApiError("auth_failed", "RetroAchievements rejected the key");
+      }
+      this.account = { ...this.account, web_api: key !== null };
+      this.emit({ event: "account.changed", data: this.account });
+      return this.account;
+    },
+    "profile.get": (): Profile => {
+      const account = this.#withKey();
+      return {
+        username: account.username, avatar_url: account.avatar_url, motto: "One more room and then bed",
+        member_since: Date.UTC(2019, 3, 14), softcore_points: account.softcore_points, points: account.points, true_points: 2914,
+        rank: { position: 48_212, of: 121_904 }, last_game: this.#profileGames()[0]?.ra ?? null,
+        rich_presence: "Reading the note in the old mill",
+      };
+    },
+    "profile.games": () => {
+      this.#withKey();
+      return this.#profileGames();
+    },
+    "profile.unlocks": ({ before }): Unlocks => {
+      this.#withKey();
+      const all = this.#profileGames().flatMap(({ ra, console, unlocked_hardcore }) =>
+        this.#raSet(ra.game_id).achievements
+          .filter((a) => a.unlocked)
+          .map((achievement): ProfileUnlock => ({
+            achievement, ra, console_name: console.name, at: achievement.unlocked_at ?? 0, hardcore: unlocked_hardcore > 0,
+          })));
+      const older = all.sort((a, b) => b.at - a.at).filter((u) => before === undefined || u.at < before);
+      const unlocks = older.slice(0, UNLOCKS_PAGE);
+      return { unlocks, next: older.length > unlocks.length ? unlocks.at(-1)!.at : null };
+    },
+    "ra.set": ({ game_id }) => {
+      this.#withKey();
+      return this.#raSet(game_id);
+    },
+    "achievement.detail": async ({ id }): Promise<AchievementDetail> => {
+      await this.#wait(this.delay * 2);
+      const { username, avatar_url } = this.#withKey();
+      const { set, achievement } = this.#achievement(id);
+      const unlocks = achievement.unlocks ?? 0;
+      const others = Array.from({ length: Math.min(12, unlocks) }, (_, i) => {
+        const user = PLAYERS[1 + ((pick(id, 19) + i) % (PLAYERS.length - 1))]!;
+        const gap = 1 + pick(id + i, 9);
+        return { user, avatar_url: this.#avatar(user), at: Date.now() - (i + 1) * gap * (100 / (achievement.rarity ?? 50)) * HOUR_MS, hardcore: pick(id + i * 7, 5) > 2 };
+      });
+      const mine = achievement.unlocked_at === null ? [] : [{ user: username, avatar_url: avatar_url ?? "", at: achievement.unlocked_at, hardcore: false }];
+      return {
+        id, ra: set.ra, author: PLAYERS[1 + pick(set.ra.game_id, 19)]!,
+        created_at: Date.UTC(2021, pick(id, 12), 1 + pick(id, 27)), modified_at: Date.UTC(2023, pick(id + 3, 12), 1 + pick(id + 5, 27)),
+        unlocks, unlocks_hardcore: Math.round(unlocks * 0.38), players: set.players ?? 0,
+        recent: [...others, ...mine].sort((a, b) => b.at - a.at).slice(0, 12),
+      };
+    },
+    "achievement.comments": async ({ id, offset = 0 }): Promise<Comments> => {
+      await this.#wait(this.delay * 2);
+      this.#withKey();
+      const { achievement } = this.#achievement(id);
+      const total = [0, 3, 47, 12, 1, 26][achievement.id % 6]!;
+      const comments = Array.from({ length: Math.min(COMMENTS_PAGE, Math.max(0, total - offset)) }, (_, i): Comment => {
+        const nth = offset + i;
+        const user = PLAYERS[(pick(id, 20) + nth * 3) % PLAYERS.length]!;
+        return { user, avatar_url: this.#avatar(user), at: Date.now() - (nth * nth + 1) * 1.3 * DAY, text: REMARKS[(id + nth * 4) % REMARKS.length]! };
+      });
+      const next = offset + comments.length;
+      return { comments, total, next: next < total ? next : null };
+    },
+    "achievement.week": (): Week => {
+      this.#withKey();
+      const seed = ELSEWHERE[3]!;
+      const set = this.#raSet(raId(seed.name));
+      const monday = new Date();
+      monday.setUTCHours(0, 0, 0, 0);
+      monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+      return { achievement: set.achievements[9]!, ra: set.ra, console_name: seed.console.name, starts_at: monday.getTime() };
+    },
     "library.list": () => this.games,
     "library.add": (game: NewGame) => {
       const console = Object.values(CONSOLES).find((c) => c.id === game.console_id) ?? null;
@@ -229,7 +332,12 @@ export class MockTransport implements Transport {
       if (this.scene === "offline") throw new ApiError("network", "timed out");
       const set = this.sets.get(id);
       if (!set) throw new ApiError("not_found", game.rom ? "RetroAchievements does not know this ROM" : "link the game's ROM to see its achievements");
-      return set;
+      if (this.account.web_api) return set;
+      // What the token alone does not tell.
+      return {
+        ...set, players: null, median_beat: null, median_complete: null,
+        achievements: set.achievements.map((a) => ({ ...a, unlocked_at: null, unlocks: null })),
+      };
     },
     "quiver.detect": ({ path }) => {
       if (this.scene === "noquiver" && !path) return { found: false, path: null, games: [] };
@@ -330,7 +438,54 @@ export class MockTransport implements Transport {
   }
 
   #robin(): Account {
-    return { username: "robin", display_name: "robin", avatar_url: badgeUris(BADGES[21]!)[0], points: 1240, softcore_points: 3865 };
+    return {
+      username: "robin", display_name: "robin", avatar_url: this.#avatar("robin"), points: 1240, softcore_points: 3865,
+      web_api: this.scene !== "nokey",
+    };
+  }
+
+  #avatar(user: string): string {
+    return badgeUris(BADGES[user === "robin" ? 21 : pick(raId(user), BADGES.length)]!)[0];
+  }
+
+  #withKey(): Account {
+    if (!this.account) throw new ApiError("not_logged_in", "log in to RetroAchievements first");
+    if (!this.account.web_api) throw new ApiError("no_web_key", "this needs a web API key");
+    if (this.scene === "offline") throw new ApiError("network", "timed out");
+    return this.account;
+  }
+
+  #raSet(gameId: number): AchievementSet {
+    const set = this.elsewhere.get(gameId) ?? [...this.sets.values()].find((s) => s.ra.game_id === gameId);
+    if (!set) throw new ApiError("not_found", "RetroAchievements does not know this game");
+    return set;
+  }
+
+  #achievement(id: number): { set: AchievementSet; achievement: Achievement } {
+    for (const set of [...this.sets.values(), ...this.elsewhere.values()]) {
+      const achievement = set.achievements.find((a) => a.id === id);
+      if (achievement) return { set, achievement };
+    }
+    throw new ApiError("not_found", "RetroAchievements does not know this achievement");
+  }
+
+  #profileGames(): ProfileGame[] {
+    const row = (set: AchievementSet, console: Console, award: Award | null): ProfileGame => {
+      const last = Math.max(0, ...set.achievements.map((a) => a.unlocked_at ?? 0));
+      const total = set.achievements.length;
+      const kind = award ?? (set.unlocked === total ? "completed" : null);
+      return {
+        ra: set.ra, console, total, unlocked: set.unlocked, unlocked_hardcore: kind === "mastered" ? total : 0,
+        last_unlock_at: last || null, award: kind, award_at: kind ? last : null,
+      };
+    };
+    return [
+      ...this.games.flatMap((g) => {
+        const set = this.sets.get(g.id);
+        return set && g.console ? [row(set, g.console, null)] : [];
+      }),
+      ...ELSEWHERE.map(({ name, console, award }) => row(this.elsewhere.get(raId(name))!, console, award ?? null)),
+    ].filter((g) => g.unlocked > 0).sort((a, b) => (b.last_unlock_at ?? 0) - (a.last_unlock_at ?? 0));
   }
 
   #spanish(): boolean {
@@ -338,29 +493,38 @@ export class MockTransport implements Transport {
     return language === "es" || (language === "system" && navigator.language.startsWith("es"));
   }
 
-  #makeSet(name: string, total: number, unlocked: number): AchievementSet {
+  /** Mostly what everybody gets first, plus a couple of things hardly anybody has. */
+  #makeSet(name: string, total: number, unlocked: number, daysAgo = 2): AchievementSet {
     const lang = this.#spanish() ? "es" : "en";
-    const shift = raId(name) % BADGES.length;
-    const ra: RaGame = { game_id: raId(name), title: name, icon_url: null };
+    const seed = raId(name);
+    const ra: RaGame = { game_id: seed, title: name, icon_url: badgeUris(BADGES[pick(seed, BADGES.length)]!)[0] };
+    const players = 1800 + pick(seed, 9000) * 7;
     const achievements = Array.from({ length: total }, (_, i): Achievement => {
-      const badge = BADGES[(i + shift) % BADGES.length]!;
+      const badge = BADGES[(i + seed) % BADGES.length]!;
       const [colour, grey] = badgeUris(badge);
       const done = i < unlocked;
+      // Every seventh one trades places with its opposite, so that early ones can be rare.
+      const difficulty = (i % 7 === 4 ? total - 1 - i : (total - 1 - i) % 7 === 4 ? total - 1 - i : i) / (total - 1);
+      const unlocks = Math.max(3, Math.round(players * 0.94 * Math.exp(-5.4 * difficulty)));
       return {
-        id: ra.game_id * 100 + i, ...badge[lang], points: badge.points, badge_url: colour, badge_locked_url: grey, unlocked: done,
-        unlocked_at: done ? Date.now() - (unlocked - i) * 1.7 * DAY : null,
-        rarity: Math.round(Math.max(1.2, 92 - i * 3.3 - (badge.points > 20 ? 14 : 0)) * 10) / 10,
+        id: seed * 100 + i, ...badge[lang], points: badge.points, badge_url: colour, badge_locked_url: grey, unlocked: done,
+        // Three or so an evening, a few evenings apart.
+        unlocked_at: done ? Date.now() - (daysAgo + Math.floor((unlocked - 1 - i) / 3) * 3.6) * DAY - ((unlocked - 1 - i) % 3) * 0.7 * HOUR_MS : null,
+        rarity: Math.round((unlocks / players) * 10_000) / 100, unlocks,
         type: i === total - 1 ? "win" : i % 5 === 1 ? "progression" : i % 11 === 6 ? "missable" : null,
       };
     });
     const sum = (list: Achievement[]) => list.reduce((points, a) => points + a.points, 0);
-    return { ra, achievements, total_points: sum(achievements), earned_points: sum(achievements.filter((a) => a.unlocked)), unlocked };
+    return {
+      ra, achievements, total_points: sum(achievements), earned_points: sum(achievements.filter((a) => a.unlocked)), unlocked,
+      players, median_beat: (6 + pick(seed, 20)) * HOUR, median_complete: (28 + pick(seed, 45)) * HOUR,
+    };
   }
 
   #game(seed: Seed, index: number): Game {
     const id = slug(seed.name);
     const rom = seed.rom === undefined ? "matched" : seed.rom;
-    const set = seed.set ? this.#makeSet(seed.name, ...seed.set) : null;
+    const set = seed.set ? this.#makeSet(seed.name, ...seed.set, (index + 1) * 2.3) : null;
     if (set) this.sets.set(id, set);
     return {
       id, name: seed.name, project: seed.manual ? null : `${id}-${seed.kind}`, kind: seed.kind, console: seed.console,

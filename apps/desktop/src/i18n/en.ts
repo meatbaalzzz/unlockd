@@ -37,6 +37,7 @@ export const en = {
   "error.auth_failed": "RetroAchievements did not accept that username and password. Check them and try again.",
   "error.network": "RetroAchievements is not answering. Check your connection and try again.",
   "error.not_logged_in": "Connect your RetroAchievements account first.",
+  "error.no_web_key": "This needs your RetroAchievements web API key. You can add it in Settings, Account.",
   "error.not_found": "It is no longer where Unlockd expected it.",
   "error.io": "This computer returned an error. Unlockd says: {message}.",
   "error.bad_request": "Unlockd did not accept that: {message}.",

@@ -38,6 +38,7 @@ export const es: Catalogue = {
   "error.auth_failed": "RetroAchievements no ha aceptado ese usuario y contraseña. Revísalos y vuelve a intentarlo.",
   "error.network": "RetroAchievements no responde. Revisa tu conexión y vuelve a intentarlo.",
   "error.not_logged_in": "Primero conecta tu cuenta de RetroAchievements.",
+  "error.no_web_key": "Para esto hace falta tu clave web de RetroAchievements. Puedes añadirla en Ajustes, Cuenta.",
   "error.not_found": "Ya no está donde Unlockd esperaba encontrarlo.",
   "error.io": "Este ordenador ha devuelto un error. Unlockd dice: {message}.",
   "error.bad_request": "Unlockd no lo ha aceptado: {message}.",
