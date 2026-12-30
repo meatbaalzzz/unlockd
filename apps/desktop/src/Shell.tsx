@@ -59,7 +59,7 @@ function useFold(): [folded: boolean, toggle: () => void] {
   const [folded, setFolded] = useState(() => innerWidth < NARROW || app.store.get().folded);
   const toggle = useCallback(() => {
     const page = document.querySelector(".page__in");
-    const marked = [...(page?.querySelectorAll<HTMLElement>("[data-glide], .library > .notice") ?? [])];
+    const marked = [...(page?.querySelectorAll<HTMLElement>("[data-glide]") ?? [])];
     glide(marked.length > 0 ? marked : ([...(page?.children ?? [])] as HTMLElement[]), () => flushSync(() => setFolded((now) => !now)));
   }, []);
   useEffect(() => {
@@ -130,6 +130,7 @@ function Window() {
   const [folded, fold] = useFold();
 
   const openAccount = useCallback(() => nav.go({ page: "settings", section: "account" }), [nav]);
+  const openProfile = useCallback(() => nav.visit("profile"), [nav]);
   const openAdd = useCallback(() => setAdding(true), []);
   useShortcuts(fold);
 
@@ -170,11 +171,11 @@ function Window() {
   return (
     <ShowProvider value={setShown}>
       <div className="shell" data-folded={folded ? "" : undefined}>
-        <Rail home={homeOf(entries)} exact={placeOf(route) !== null} folded={folded} onFold={fold} onGo={nav.visit} onAccount={openAccount} />
+        <Rail home={homeOf(entries)} exact={placeOf(route) !== null} folded={folded} onFold={fold} onGo={nav.visit} onProfile={openProfile} onAccount={openAccount} />
         <Page entry={entry} move={move} title={title} banner={banner}>
           {away ? <DaemonDown connection={connection} /> : null}
           {!away && route.page === "library" ? <Library onAdd={openAdd} onQuiver={() => nav.visit("integrations")} onAccount={openAccount} /> : null}
-          {!away && route.page === "profile" ? <Profile /> : null}
+          {!away && route.page === "profile" ? <Profile onAccount={openAccount} /> : null}
           {!away && route.page === "integrations" ? <Integrations /> : null}
           {!away && route.page === "settings" ? (
             <Settings section={route.section} onSection={(section) => nav.replace({ page: "settings", section })} onOnboarding={() => setAgain(true)} />

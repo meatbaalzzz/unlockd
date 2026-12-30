@@ -94,6 +94,8 @@ export type Scene =
   | "broken" | "starting" | "warnings" | "noquiver" | "identifying" | "noset"
   /** Without a web API key. */
   | "nokey"
+  /** An account that has not unlocked anything yet. */
+  | "newcomer"
   /** Other people's activity switched off, as in what gets published. */
   | "private";
 
@@ -142,7 +144,7 @@ export class MockTransport implements Transport {
     };
     this.account = scene === "loggedout" || scene === "onboarding" ? null : this.#robin();
     this.games = scene === "empty" || scene === "onboarding" ? [] : SEEDS.map((seed, i) => this.#game(seed, i));
-    for (const { name, set, daysAgo } of ELSEWHERE) this.elsewhere.set(raId(name), this.#makeSet(name, ...set, daysAgo));
+    for (const { name, set, daysAgo } of ELSEWHERE) this.elsewhere.set(raId(name), this.#makeSet(name, set[0], this.#has(set[1]), daysAgo));
     if (scene === "live") this.play("lantern-of-ossel");
     if (scene === "identifying" || scene === "noset") {
       this.play("tidebreaker-3");
@@ -473,9 +475,13 @@ export class MockTransport implements Transport {
     return game;
   }
 
+  #has(unlocked: number): number {
+    return this.scene === "newcomer" ? 0 : unlocked;
+  }
+
   #robin(): Account {
     return {
-      username: "robin", display_name: "robin", avatar_url: this.#avatar("robin"), points: 1240, softcore_points: 3865,
+      username: "robin", display_name: "robin", avatar_url: this.#avatar("robin"), points: this.#has(1240), softcore_points: this.#has(3865),
       web_api: this.scene !== "nokey",
     };
   }
@@ -560,7 +566,7 @@ export class MockTransport implements Transport {
   #game(seed: Seed, index: number): Game {
     const id = slug(seed.name);
     const rom = seed.rom === undefined ? "matched" : seed.rom;
-    const set = seed.set ? this.#makeSet(seed.name, ...seed.set, (index + 1) * 2.3) : null;
+    const set = seed.set ? this.#makeSet(seed.name, seed.set[0], this.#has(seed.set[1]), (index + 1) * 2.3) : null;
     if (set) this.sets.set(id, set);
     return {
       id, name: seed.name, project: seed.manual ? null : `${id}-${seed.kind}`, kind: seed.kind, console: seed.console,

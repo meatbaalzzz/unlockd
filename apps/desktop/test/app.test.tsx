@@ -66,6 +66,13 @@ describe("the library", () => {
     expect((await card("Quarry Quest")).textContent).toContain("Console not known");
   });
 
+  it("frames what is completed and nothing else", async () => {
+    await open();
+    const done = await card("Copper Canyon Rally");
+    await waitFor(() => expect(done.querySelector("[data-complete]")).toBeTruthy());
+    expect((await card("Moth Kingdom")).querySelector("[data-complete]")).toBeNull();
+  });
+
   it("adds a game by hand", async () => {
     const { mock, user, asked } = await open({ scene: "empty" });
     await user.click(await button("Add one by hand"));
@@ -207,7 +214,7 @@ describe("settings", () => {
   it("change the language and the colours at once", async () => {
     const { mock, user } = await open();
     await card("Lantern of Ossel");
-    await user.keyboard("{Control>}3{/Control}");
+    await user.keyboard("{Control>}4{/Control}");
     await user.click(await button("Language"));
     await user.click(screen.getByRole("radio", { name: /Español/ }));
     expect(await screen.findByRole("heading", { name: "Idioma" })).toBeTruthy();
@@ -220,14 +227,16 @@ describe("settings", () => {
 
   it("disconnect the account and offer to connect another", async () => {
     const { user } = await open();
-    await user.click(await button("Account: robin"));
+    await button("Account: robin");
+    await user.click(await button("Settings"));
     await user.click(await button("Disconnect"));
     expect(await screen.findByLabelText("Username")).toBeTruthy();
   });
 
   it("keep a web key only if RetroAchievements accepts it, and forget it when asked", async () => {
     const { mock, user, asked } = await open({ scene: "nokey" });
-    await user.click(await button("Account: robin"));
+    await button("Account: robin");
+    await user.click(await button("Settings"));
     const part = within(screen.getByRole("region", { name: "Web API key" }));
     const field = part.getByLabelText<HTMLInputElement>("Your key");
     expect(field.type).toBe("password");
