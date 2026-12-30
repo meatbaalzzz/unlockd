@@ -23,7 +23,10 @@ depends=(
   'webkit2gtk-4.1'
   'xdg-utils' # opens links from the app
 )
-optdepends=('libnotify: notifications on desktops without layer shell, such as GNOME')
+optdepends=(
+  'libnotify: notifications on desktops without layer shell, such as GNOME'
+  'pipewire: turns the game down while an achievement sounds'
+)
 provides=('unlockd')
 conflicts=('unlockd')
 options=('!strip' '!debug')

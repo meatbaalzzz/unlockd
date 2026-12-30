@@ -31,6 +31,13 @@
     <binary>unlockctl</binary>
   </provides>
   <releases>
+    <release version="0.1.1" date="2026-12-30" type="stable">
+      <url>https://github.com/meatbaalzzz/unlockd/releases/tag/v0.1.1</url>
+      <description>
+        <p>Challenges in progress stay in a corner while you can still earn them. Louder notification sounds, with a volume control and an option to turn the game down meanwhile. A new screen to set it all up.</p>
+        <p xml:lang="es">Los desafíos en curso se quedan en una esquina mientras aún puedes conseguirlos. Avisos con más volumen, un control para ajustarlo y una opción para bajar el juego mientras suenan. Una pantalla nueva para configurarlo todo.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-30" type="stable">
       <url>https://github.com/meatbaalzzz/unlockd/releases/tag/v0.1.0</url>
       <description>
