@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { button, card, open, openGame } from "./open";
+import { badges, button, card, open, openGame } from "./open";
 
 const heading = (name: string | RegExp) => screen.findByRole("heading", { level: 1, name });
 const rail = () => within(screen.getByRole("navigation", { name: "Main" }));
@@ -76,7 +76,7 @@ describe("a page of its own for each game", () => {
 
   it("counts what unlocks while you look", async () => {
     const { mock, page } = await openGame("Lantern of Ossel");
-    await page.findAllByRole("option");
+    await badges();
     act(() => void mock.play("lantern-of-ossel"));
     act(() => void mock.unlock());
     await waitFor(() => expect(page.getAllByRole("progressbar")[0]!.getAttribute("aria-valuetext")).toBe("18 of 29 achievements"));

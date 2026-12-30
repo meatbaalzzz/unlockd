@@ -164,6 +164,21 @@ describe("Dialog", () => {
     expect(origin.hasAttribute("data-travelling")).toBe(false);
     expect(document.querySelector("[data-traveller]")).toBeNull();
   });
+
+  it("sends back what it shows, not what is still leaving", async () => {
+    const view = (id: string, open = true) => (
+      <Dialog open={open} onClose={() => {}} title="Badge" origin={() => document.getElementById("home")}>
+        <Swap id={id}><i data-travel="" data-testid={id} ref={(e) => void (e && put(e, 300, 200, 160))} /></Swap>
+      </Dialog>
+    );
+    put(Object.assign(box(), { id: "home" }), 10, 10, 64);
+    const { rerender } = render(view("one"));
+    rerender(view("two"));
+    rerender(view("two", false));
+    const away = document.querySelectorAll<HTMLElement>("[data-travel][data-travelling]");
+    expect([...away].map((element) => element.dataset["testid"])).toEqual(["two"]);
+    document.getElementById("home")!.remove();
+  });
 });
 
 describe("Tabs", () => {

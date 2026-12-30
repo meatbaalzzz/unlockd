@@ -1,4 +1,9 @@
 /* A game's page -------------------------------------------------------------- */
+/* Holds what is placed on its own, which would otherwise stretch the window behind the page. */
+.game {
+  position: relative;
+}
+
 .game__top {
   position: relative;
   margin-top: calc(-1 * var(--page-top));
@@ -55,6 +60,11 @@
   inset: -4px;
   border-radius: 9px;
   background: var(--bg);
+}
+
+/* Clear of the gold frame, which covers more of a cover this small. */
+.u-celebration .cover__name {
+  padding-inline: 15cqw 10cqw;
 }
 
 .game__intro {

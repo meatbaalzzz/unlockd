@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { External } from "../components/External";
 import { GameHead } from "../components/GameHead";
+import { GameTalk } from "../components/GameTalk";
 import { SetSection } from "../components/SetSection";
 import { useI18n } from "../i18n";
 import { LINKS } from "../links";
@@ -20,6 +21,7 @@ export function RaGame({ gameId, title }: { gameId: number; title: string }) {
       </GameHead>
       <div className="game__body" data-glide="">
         <SetSection loaded={loaded} none={null} unknown={t("game.none.empty")} onRetry={() => void loadRaSet(gameId, true)} />
+        <GameTalk gameId={gameId} ready={Boolean(loaded?.value) || loaded?.state === "error"} />
       </div>
     </article>
   );

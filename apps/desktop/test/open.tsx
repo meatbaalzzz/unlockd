@@ -31,3 +31,6 @@ export async function openGame(name: string, options?: MockOptions) {
   await waitFor(() => expect(within(main).queryByRole("status", { name: /Fetching/ })).toBeNull());
   return { ...opened, main, page: within(main) };
 }
+
+/** The badges on the wall, once the set is there. */
+export const badges = async () => within(await screen.findByRole("listbox", { name: "Achievements" })).getAllByRole("option");

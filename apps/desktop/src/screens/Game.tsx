@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Game as LibraryGame } from "../client/types";
 import { External } from "../components/External";
 import { GameHead } from "../components/GameHead";
+import { GameTalk } from "../components/GameTalk";
 import { ErrorNotice } from "../components/Notice";
 import { Path } from "../components/PathField";
 import { SetSection } from "../components/SetSection";
@@ -82,9 +83,16 @@ function GameView({ game, onAccount }: { game: LibraryGame; onAccount: () => voi
         {launch.error ? <ErrorNotice error={launch.error} /> : null}
         <SupportNotice game={game} />
         {game.support !== "unsupported" && (game.support !== "unknown" || game.ra) ? (
-          <SetSection loaded={loaded} none={none} unknown={t("game.none.notFound")} onRetry={() => void loadSet(game.id)} />
+          <SetSection
+            loaded={loaded}
+            none={none}
+            unknown={t("game.none.notFound")}
+            reach={game.support === "ready" || game.support === "live"}
+            onRetry={() => void loadSet(game.id)}
+          />
         ) : null}
         <Files game={game} />
+        {game.ra ? <GameTalk gameId={game.ra.game_id} ready={none !== null || Boolean(loaded?.value) || loaded?.state === "error"} /> : null}
         <Unlink game={game} />
       </div>
     </article>

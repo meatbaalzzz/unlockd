@@ -62,7 +62,8 @@ export function Dialog({
     const host = dialog.current;
     const box = panel.current;
     if (!host || !box || !present) return;
-    const traveller = () => box.querySelector("[data-travel]");
+    // Inside a Swap, what is on its way out is still there.
+    const traveller = () => [...box.querySelectorAll("[data-travel]")].find((element) => !element.closest("[inert]")) ?? null;
 
     if (open) {
       if (!host.open) {
