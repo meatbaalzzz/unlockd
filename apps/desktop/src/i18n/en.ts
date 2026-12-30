@@ -237,7 +237,7 @@ export const en = {
 
   "webkey.title": "Web API key",
   "webkey.label": "Your key",
-  "webkey.body": "It lets Unlockd show your profile, the achievements hardly anybody has, who unlocked each one and what people say about it. Without it you unlock achievements all the same.",
+  "webkey.body": "It lets Unlockd show your profile, your games and how rare each achievement you have is. Without it you unlock achievements all the same.",
   "webkey.where": "Copy it from your settings on retroachievements.org, in the section called Keys, and paste it here.",
   "webkey.open": "Open your settings there",
   "webkey.note": "It stays on this computer and is only sent to RetroAchievements.",

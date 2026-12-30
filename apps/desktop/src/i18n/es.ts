@@ -237,7 +237,7 @@ export const es: Catalogue = {
 
   "webkey.title": "Clave web",
   "webkey.label": "Tu clave",
-  "webkey.body": "Con ella Unlockd puede enseñarte tu perfil, los logros que casi nadie tiene, quién ha conseguido cada uno y qué comenta la gente. Sin ella, los logros se desbloquean igual.",
+  "webkey.body": "Con ella Unlockd puede enseñarte tu perfil, tus juegos y lo raro que es cada logro que tienes. Sin ella, los logros se desbloquean igual.",
   "webkey.where": "Cópiala de tus ajustes en retroachievements.org, en la sección Keys, y pégala aquí.",
   "webkey.open": "Abrir esos ajustes",
   "webkey.note": "Se queda en este ordenador y solo se envía a RetroAchievements.",
