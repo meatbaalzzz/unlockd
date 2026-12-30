@@ -1,26 +1,11 @@
-import { ToastStage, UnlockToast, type ToastStageHandle } from "@unlockd/ui";
+import { cueLength, ToastStage, UnlockToast, type ToastStageHandle } from "@unlockd/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Settings, Toast } from "../client/types";
 import { resolveLang } from "../i18n";
-import type { Host } from "./host";
+import { MARGIN, visible, type Host } from "./host";
 
-/** Pixels around a toast: its distance from the edge of the screen, and room for its shadow. */
-const MARGIN = 24;
-
-/** Waits for a painted frame, which only comes once the window is on screen, but not forever. */
-function visible(width: number): Promise<void> {
-  return new Promise((resolve) => {
-    const limit = performance.now() + 600;
-    const giveUp = setTimeout(resolve, 600);
-    const look = () => {
-      if (innerWidth >= width || performance.now() > limit) {
-        clearTimeout(giveUp);
-        resolve();
-      } else requestAnimationFrame(look);
-    };
-    requestAnimationFrame(look);
-  });
-}
+/** Seconds the game stays down after the sound has died away. */
+const AFTER = 0.25;
 
 export function Overlay({ host }: { host: Host }) {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -81,8 +66,12 @@ export function Overlay({ host }: { host: Host }) {
         scale={overlay.scale}
         durationMs={overlay.duration_ms}
         sound={overlay.sound}
+        volume={overlay.volume}
         lang={lang}
         margin={MARGIN}
+        onStart={() => {
+          if (overlay.sound && overlay.volume > 0) host.sounding((cueLength(overlay.theme) + AFTER) * 1000);
+        }}
         onActiveChange={(active) => {
           // Something may be on its way to the stage: then the window stays.
           if (active || pushed.current < arrived.current) return;

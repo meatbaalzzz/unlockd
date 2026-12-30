@@ -258,9 +258,172 @@
 }
 
 /* Notifications ------------------------------------------------------------- */
-.notifications__stage {
+/* The preview with its options beside it, both in the window at once. */
+.settings:has([data-section="notifications"]) {
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 32px;
+}
+
+.studio {
+  --drawer: 328px;
+  position: relative;
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.studio[data-open] {
+  grid-template-columns: minmax(0, 1fr) var(--drawer);
+  gap: 24px;
+}
+
+.studio__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  /* Never so large that what is under it leaves the window. */
+  max-width: calc((100vh - 268px) * 16 / 9);
+}
+
+.studio__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.studio__head h2 {
+  font-size: var(--text-28);
+}
+
+/* The drawing is the rail's, which is on the other side. */
+.studio__toggle svg {
+  transform: scaleX(-1);
+}
+
+.studio__under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: var(--control-sm);
+  font-size: var(--text-14);
+}
+
+.studio__master {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.drawer {
+  --slider-ground: var(--panel);
+  position: sticky;
+  top: 0;
+  height: calc(100vh - 2 * var(--page-top));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+.drawer[data-leaving] {
+  position: absolute;
+  right: 0;
+  z-index: 1;
+  width: var(--drawer);
+}
+
+.drawer .u-tabs {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.drawer .u-tabs__list {
+  flex: none;
+  gap: 20px;
+  padding: 4px 18px 0;
+}
+
+.drawer .u-tabs__panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.drawer__groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.u-swap > div > .drawer__groups {
+  padding: 18px 18px 24px;
+}
+
+.drawer__group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.drawer__rest {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  transition: opacity var(--time-base) linear;
+}
+
+.drawer__rest:disabled {
+  opacity: 0.45;
+}
+
+/* It has faded as a whole already. */
+.drawer__rest:disabled :is(.u-switch, .u-slider) {
+  opacity: 1;
+}
+
+/* The name beside it, not under it. */
+.drawer .corners {
+  grid-template-columns: 152px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  max-width: none;
+}
+
+.drawer__wide {
+  display: flex;
+}
+
+/* Without room for another column, the sections go above. */
+@media (max-width: 1180px) {
+  .settings,
+  .settings:has([data-section="notifications"]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .settings .settings__side {
+    position: static;
+  }
+
+  .settings .settings__nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+  }
+
+  .settings .settings__body:not([data-section="notifications"]) {
+    max-width: 720px;
+  }
+
+  .drawer {
+    height: calc(100vh - 2 * var(--page-top) - 56px);
+  }
 }
 
 .preview {
@@ -290,12 +453,23 @@
   display: none;
 }
 
-.notifications__under {
+/* In front of the notification only if there were no other place. */
+.preview__tray {
+  position: absolute;
+  inset: 24px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  font-size: var(--text-14);
+}
+
+.preview__tray[data-edge="bottom"] {
+  align-items: flex-end;
+}
+
+.preview__tray[data-align="center"] {
+  justify-content: center;
+}
+
+.preview__tray[data-align="right"] {
+  justify-content: flex-end;
 }
 
 .themes {
@@ -332,19 +506,31 @@
   line-height: 1.4;
 }
 
-.notifications__tune {
-  display: grid;
-  grid-template-columns: 208px minmax(0, 1fr);
-  gap: 40px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
+.themes[data-compact] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
 }
 
-@media (max-width: 1080px) {
-  .notifications__tune {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
-  }
+.themes[data-compact] .themes__scene {
+  height: 72px;
+}
+
+.themes__scene > .uct {
+  max-width: none;
+}
+
+.themes[data-compact] .themes__name {
+  margin-top: 7px;
+  font-size: var(--text-12);
+}
+
+/* Read with the choice, and seen in the preview. */
+.themes[data-compact] .themes__note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* A small screen. Click where the notification should go. */

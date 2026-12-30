@@ -78,6 +78,7 @@ export default function ThemeLab({ lang, copy }: Props) {
           scale={scale}
           margin={narrow ? 12 : 28}
           sound={sound}
+          volume={0.5}
           durationMs={12000}
           lang={lang}
           onActiveChange={setShowing}

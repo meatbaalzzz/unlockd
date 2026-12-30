@@ -573,7 +573,7 @@ fn sets(game: &MockGame, base: &str) -> Value {
 }
 
 /// The made-up SNES game `port-sdk/demo` plays. Its script earns all five achievements in
-/// 720 frames.
+/// 720 frames. The boss is a challenge: it is on from the first hit until the last.
 pub fn demo_game() -> MockGame {
     let achievement =
         |id, title: &str, description: &str, points, trigger: &str, kind| MockAchievement {
@@ -621,7 +621,7 @@ pub fn demo_game() -> MockGame {
                 "Five Hits Later",
                 "Defeat the boss",
                 25,
-                "0xH0014=0_d0xH0014=1_0xH0010=1",
+                "0xH0010=1_0xH0014<5_T:0xH0014=0_T:d0xH0014=1",
                 Some("progression"),
             ),
             achievement(

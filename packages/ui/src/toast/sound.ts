@@ -70,12 +70,15 @@ const CUES: Record<Cue, () => Note[]> = {
   ],
 };
 
-const MASTER = 0.09;
+/** Evens the cues out by ear: at full volume each is as loud as a game at its loudest, and none clips. */
+const LEVEL: Record<Cue, number> = {
+  unlockd: 0.85, trophy: 0.74, super16: 1.35, dmg: 2.2, cart64: 0.88, arcade: 1.58, completed: 0.5,
+};
 let context: AudioContext | null = null;
 const pulses = new Map<number, PeriodicWave>();
 let noise: AudioBuffer | null = null;
 
-function pulse(ctx: AudioContext, duty: number): PeriodicWave {
+function pulse(ctx: BaseAudioContext, duty: number): PeriodicWave {
   const hit = pulses.get(duty);
   if (hit) return hit;
   const size = 32;
@@ -87,7 +90,7 @@ function pulse(ctx: AudioContext, duty: number): PeriodicWave {
   return wave;
 }
 
-function hiss(ctx: AudioContext): AudioBuffer {
+function hiss(ctx: BaseAudioContext): AudioBuffer {
   if (noise) return noise;
   noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
   const data = noise.getChannelData(0);
@@ -99,22 +102,34 @@ function hiss(ctx: AudioContext): AudioBuffer {
   return noise;
 }
 
+export const DEFAULT_VOLUME = 0.85;
+
+/** Seconds from the start of the timeline until the cue has died away. */
+export function cueLength(cue: Cue): number {
+  return Math.max(...CUES[cue]().map(({ t, d }) => t + d));
+}
+
+/** Puts a cue on any audio graph. `volume` goes from 0 to 1, and half of it sounds like about half. */
+export function scheduleCue(ctx: BaseAudioContext, cue: Cue, volume: number, start: number): GainNode {
+  const master = ctx.createGain();
+  master.gain.value = LEVEL[cue] * Math.min(1, Math.max(0, volume)) ** 2;
+  master.connect(ctx.destination);
+  for (const note of CUES[cue]()) schedule(ctx, master, start, note);
+  return master;
+}
+
 /**
  * Plays a cue, a theme's or the one for a completed set. Returns a function that cuts it short. Does nothing, quietly, where
  * audio is missing or the browser has not seen a user gesture yet.
  */
-export function playCue(cue: Cue, volume = 1): () => void {
-  if (typeof window === "undefined" || typeof window.AudioContext === "undefined") return () => {};
+export function playCue(cue: Cue, volume = DEFAULT_VOLUME): () => void {
+  if (typeof window === "undefined" || typeof window.AudioContext === "undefined" || volume <= 0) return () => {};
   let master: GainNode;
   let ctx: AudioContext;
   try {
     ctx = context ??= new AudioContext();
     if (ctx.state === "suspended") void ctx.resume().catch(() => {});
-    master = ctx.createGain();
-    master.gain.value = MASTER * Math.min(1, Math.max(0, volume));
-    master.connect(ctx.destination);
-    const start = ctx.currentTime + 0.02;
-    for (const note of CUES[cue]()) schedule(ctx, master, start, note);
+    master = scheduleCue(ctx, cue, volume, ctx.currentTime + 0.02);
   } catch {
     return () => {};
   }
@@ -126,7 +141,7 @@ export function playCue(cue: Cue, volume = 1): () => void {
   };
 }
 
-function schedule(ctx: AudioContext, out: AudioNode, start: number, note: Note): void {
+function schedule(ctx: BaseAudioContext, out: AudioNode, start: number, note: Note): void {
   const { t, f, d, g = 0.5, wave = "sine", to } = note;
   const at = start + t;
   const envelope = ctx.createGain();

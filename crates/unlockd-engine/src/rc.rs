@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use rcheevos_sys as sys;
-use unlockd_types::{Achievement, AchievementType, RaGame};
+use unlockd_types::{Achievement, AchievementType, Challenge, RaGame};
 
 use crate::port::Snapshot;
 use crate::{Credentials, EngineError};
@@ -111,6 +111,8 @@ pub enum Output {
     LoggedIn(Outcome),
     Loaded(Outcome),
     Unlocked(Achievement),
+    ChallengeShown(Challenge),
+    ChallengeHidden(u32),
     /// Text the server wants the player to see, such as an unknown client warning.
     Notice(String),
     Completed,
@@ -260,6 +262,16 @@ extern "C" fn on_event(
                 Output::Unlocked(a)
             }
         }
+        sys::UNL_EVENT_CHALLENGE_SHOWN => {
+            let a = unsafe { &*a };
+            Output::ChallengeShown(Challenge {
+                id: a.id,
+                title: text(a.title),
+                description: text(a.description),
+                badge_url: text(a.badge_url),
+            })
+        }
+        sys::UNL_EVENT_CHALLENGE_HIDDEN => Output::ChallengeHidden(unsafe { (*a).id }),
         sys::UNL_EVENT_COMPLETED => Output::Completed,
         sys::UNL_EVENT_REFUSED => Output::Refused(text(message)),
         _ => return,

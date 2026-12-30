@@ -51,6 +51,26 @@ export function slip(element: Element | null, { x = 0, y = 0 }: { x?: number; y?
   );
 }
 
+/**
+ * A panel at the right edge comes in from outside the window, or goes back there, at the pace of
+ * the page that makes room for it. Turns around half way from where it is.
+ */
+export function slide(element: HTMLElement | null, phase: "in" | "out", onDone: () => void = () => {}): void {
+  if (!element || typeof element.animate !== "function") return onDone();
+  if (lessMotion()) {
+    if (phase === "in") return fade(element);
+    return onDone();
+  }
+  // Its width, and the margin of the page.
+  const outside = element.offsetWidth + 80;
+  const from = running.has(element) ? new DOMMatrix(getComputedStyle(element).transform).m41 : phase === "in" ? outside : 0;
+  const [animation] = play(element, [
+    [{ transform: `translateX(${from}px)` }, { transform: phase === "in" ? "none" : `translateX(${outside}px)` }],
+    { duration: SLIP, fill: phase === "in" ? "backwards" : "both" },
+  ]);
+  if (animation) animation.onfinish = onDone;
+}
+
 /** What something looked like and where, for after it is gone. */
 export interface Snapshot {
   rect: DOMRect;

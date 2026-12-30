@@ -76,8 +76,8 @@ build it yourself.
 </p>
 
 Six styles, each one from a different living room: **Unlockd**, **Living room '08**, **Super 16**,
-**Pocket**, **Cartridge** and **Arcade**. You choose the corner, the size, the background and the
-sound. [Play with them on the website](https://meatbaalzzz.github.io/unlockd/#notifications).
+**Pocket**, **Cartridge** and **Arcade**. You choose the corner, the size, the background, the
+sound and how loud it is. [Play with them on the website](https://meatbaalzzz.github.io/unlockd/#notifications).
 
 ## How it works
 

@@ -19,8 +19,8 @@ use super::{App, SavedLogin, State, no_such_game, now_ms, params, to_value};
 use crate::error::{ApiError, ApiResult, Code};
 use crate::library::{Library, StoredGame, unverified};
 use crate::paths::is_executable;
-use crate::process::{group_is_gone, lock, spawn_detached};
-use crate::{VERSION, consoles, log, store, text};
+use crate::process::{group_is_gone, lock, session_pid, spawn_detached};
+use crate::{VERSION, consoles, duck, log, store, text};
 
 /// How long an unlock may normally take to reach the server.
 const DELIVERY_TIME: Duration = Duration::from_secs(10);
@@ -49,6 +49,7 @@ impl App {
             server: st.server,
             warnings,
             community: self.web.community().is_ok(),
+            can_duck: duck::available(),
         }
     }
 
@@ -369,6 +370,34 @@ impl App {
         self.overlay.preview(params::<Toast>(toast)?);
         Ok(())
     }
+
+    pub(super) fn preview_challenge(&self) {
+        let language = lock(&self.state).settings.language;
+        self.overlay
+            .preview_challenge(text::preview_challenge(language));
+    }
+
+    /// The overlay starts to play a sound: only it knows when, since notifications queue.
+    pub(super) fn sounding(&self, p: Sounding) {
+        let st = lock(&self.state);
+        if !st.settings.overlay.duck {
+            return;
+        }
+        let pids: Vec<u32> = st
+            .sessions
+            .keys()
+            .filter_map(|id| session_pid(id))
+            .collect();
+        if !pids.is_empty() {
+            self.duck.down(pids, Duration::from_millis(p.ms));
+        }
+    }
+}
+
+/// What `overlay.sounding` takes.
+#[derive(Deserialize)]
+pub(super) struct Sounding {
+    ms: u64,
 }
 
 /// The password is erased from memory when this is dropped.

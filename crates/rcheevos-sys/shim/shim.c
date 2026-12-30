@@ -122,24 +122,34 @@ static void RC_CCONV server_call(const rc_api_request_t *request, rc_client_serv
     c->cb.request(c->ud, request->url, request->post_data, request->content_type, reply);
 }
 
+static void achievement_event(unl_client *c, int event, const rc_client_achievement_t *from)
+{
+    unl_achievement a;
+    a.id = from->id;
+    a.points = from->points;
+    a.type = from->type;
+    a.rarity = from->rarity;
+    a.unlock_time = (int64_t)from->unlock_time;
+    a.title = from->title;
+    a.description = from->description;
+    a.badge_url = from->badge_url;
+    a.badge_locked_url = from->badge_locked_url;
+    c->cb.event(c->ud, event, &a, NULL);
+}
+
 static void event(const rc_client_event_t *e, rc_client_t *rc)
 {
     unl_client *c = (unl_client *)rc_client_get_userdata(rc);
     switch (e->type) {
-    case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED: {
-        unl_achievement a;
-        a.id = e->achievement->id;
-        a.points = e->achievement->points;
-        a.type = e->achievement->type;
-        a.rarity = e->achievement->rarity;
-        a.unlock_time = (int64_t)e->achievement->unlock_time;
-        a.title = e->achievement->title;
-        a.description = e->achievement->description;
-        a.badge_url = e->achievement->badge_url;
-        a.badge_locked_url = e->achievement->badge_locked_url;
-        c->cb.event(c->ud, UNL_EVENT_UNLOCKED, &a, NULL);
+    case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED:
+        achievement_event(c, UNL_EVENT_UNLOCKED, e->achievement);
         break;
-    }
+    case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_SHOW:
+        achievement_event(c, UNL_EVENT_CHALLENGE_SHOWN, e->achievement);
+        break;
+    case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_HIDE:
+        achievement_event(c, UNL_EVENT_CHALLENGE_HIDDEN, e->achievement);
+        break;
     case RC_CLIENT_EVENT_GAME_COMPLETED:
         c->cb.event(c->ud, UNL_EVENT_COMPLETED, NULL, NULL);
         break;

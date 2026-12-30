@@ -252,11 +252,12 @@ describe("settings", () => {
   it("apply at once and travel together", async () => {
     const { app, mock, sent, overlay } = await ready();
     for (const opacity of [0.9, 0.7, 0.5]) app.change({ overlay: { opacity } });
-    app.change({ language: "es", overlay: { theme: "dmg" } });
-    expect(overlay()).toMatchObject({ opacity: 0.5, theme: "dmg", position: "top-right" });
+    app.change({ overlay: { challenges: { detail: "full" } } });
+    app.change({ language: "es", overlay: { theme: "dmg", challenges: { scale: 1.2 } } });
+    expect(overlay()).toMatchObject({ opacity: 0.5, theme: "dmg", position: "top-right", challenges: { detail: "full", scale: 1.2, enabled: true } });
     expect(sent()).toEqual([]);
     await vi.advanceTimersByTimeAsync(200);
-    expect(sent()).toEqual([{ language: "es", overlay: { opacity: 0.5, theme: "dmg" } }]);
+    expect(sent()).toEqual([{ language: "es", overlay: { opacity: 0.5, theme: "dmg", challenges: { detail: "full", scale: 1.2 } } }]);
     expect(mock.settings.overlay.theme).toBe("dmg");
   });
 

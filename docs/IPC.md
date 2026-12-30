@@ -41,14 +41,19 @@ type AchievementSet = { ra: RaGame; boxart_url: string | null; title_url: string
   players: number | null; median_beat: number | null; median_complete: number | null };   // seconds, casual
 type Session = { id: string; game: Game | null; port_name: string; port_version: string;
   state: "identifying" | "loading" | "active" | "no_set" | "not_logged_in" | "error"; message: string | null;
-  ra: RaGame | null; frames: number; dropped_frames: number; unlocked: number; total: number; started_at: number };
+  ra: RaGame | null; frames: number; dropped_frames: number; unlocked: number; total: number; started_at: number;
+  challenges: Challenge[] };                         // in progress now, the oldest first
+type Challenge = { id: number; title: string; description: string; badge_url: string };   // what to show, never its logic
 type Corner = "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right";
 type ToastTheme = "unlockd" | "trophy" | "super16" | "dmg" | "cart64" | "arcade";
 type Settings = { language: "system" | "en" | "es"; appearance: "system" | "graphite" | "bone";
-  overlay: { enabled: boolean; position: Corner; theme: ToastTheme; opacity: number /* 0.3..1 */; scale: number /* 0.75..1.5 */; duration_ms: number /* 2000..10000 */; sound: boolean };
+  overlay: { enabled: boolean; position: Corner; theme: ToastTheme; opacity: number /* 0.3..1 */; scale: number /* 0.75..1.5 */; duration_ms: number /* 2000..10000 */;
+    sound: boolean; volume: number /* 0..1 */; duck: boolean /* turn the game down while it sounds */;
+    challenges: { enabled: boolean; position: Corner; theme: ToastTheme | null /* null: the one above */; detail: "badge" | "title" | "full";
+      opacity: number /* 0.3..1 */; scale: number /* 0.75..1.5 */ } };
   quiver: { path: string | null; auto_sync: boolean }; onboarded: boolean };
 type Status = { version: string; account: Account | null; sessions: Session[]; server: "online" | "offline" | "unknown"; warnings: string[];
-  community: boolean /* other people's activity may be shown */ };
+  community: boolean /* other people's activity may be shown */; can_duck: boolean /* `overlay.duck` works on this computer */ };
 type QuiverGame = { id: string; name: string; project: string | null; kind: Game["kind"]; console: Game["console"]; installed: boolean; rom_path: string | null; art: Game["art"]; already_added: boolean };
 type Toast = { kind: "achievement" | "mastery" | "connected"; title: string; description: string; points: number | null; badge_url: string | null; game: string | null };
 ```
@@ -102,6 +107,8 @@ type Week = { achievement: Achievement; ra: RaGame; console_name: string; starts
 | `quiver.import` | `{ids}` | `Game[]` |
 | `settings.get` / `settings.set` | / partial `Settings` | `Settings` |
 | `overlay.preview` | `Partial<Toast>` | `null`. Emits `overlay.toast` |
+| `overlay.preview_challenge` | | `null`. A sample joins `overlay.challenges` for 8 seconds |
+| `overlay.sounding` | `{ms}` | `null`. The overlay says that a sound starts and how long it lasts. With `overlay.duck`, the running games are turned down meanwhile |
 | `autostart.get` / `autostart.set` | / `{enabled}` | `{enabled, supported}` |
 | `events.subscribe` | | `null` |
 
@@ -121,9 +128,10 @@ and never writes the key to a message or a log. `fresh: true` in any of these sk
 
 ## Events
 
-`session.started`, `session.updated` (at once for state and unlocks, at most 1/s for frame counters), `session.ended` carry a `Session`.
-`achievement.unlocked` carries `{session_id, achievement, game}`. `overlay.toast` carries a
-`Toast` and is the only event the overlay renders. `settings.changed`, `library.changed`,
+`session.started`, `session.updated` (at once for state and unlocks, at most 10/s for challenges and 1/s for frame counters), `session.ended` carry a `Session`.
+`achievement.unlocked` carries `{session_id, achievement, game}`. The overlay renders two events:
+`overlay.toast` carries a `Toast`, and `overlay.challenges` the whole `Challenge[]` that should be
+on screen, empty when there is none. The second one is also sent on subscribing. `settings.changed`, `library.changed`,
 `account.changed` and `server.changed` carry the new value.
 
 Achievement logic (trigger definitions) never appears in any message.

@@ -1,4 +1,5 @@
 import { ApiError, type Client } from "../client/client";
+import { join, merge } from "../client/patch";
 import type {
   Account, Achievement, AchievementDetail, AchievementSet, Autostart, Comments, Connection, DaemonEvent, Game, Master, NewGame, RecentUnlock,
   Pictures, Profile, ProfileGame, QuiverScan, ServerState, Session, Settings, SettingsPatch, Unlocks, Week,
@@ -55,6 +56,8 @@ export interface AppState extends WebState {
   warnings: string[];
   /** Other people's comments and unlocks may be shown. */
   community: boolean;
+  /** This system can turn a game down while a sound plays. */
+  canDuck: boolean;
   sessions: Session[];
   games: Game[] | null;
   /** What the daemon has, with the changes that are on their way to it. */
@@ -63,6 +66,8 @@ export interface AppState extends WebState {
   look: Pick<Settings, "language" | "appearance">;
   /** Whether you left the rail folded. Kept between runs. */
   folded: boolean;
+  /** Whether you left the options of the notifications out. Kept between runs. */
+  options: boolean;
   /** By game id. */
   sets: Readonly<Record<string, Loaded<AchievementSet>>>;
   /** By RetroAchievements game id. Kept between runs. */
@@ -83,6 +88,7 @@ const PROGRESS_KEY = "unlockd.progress";
 const PICTURES_KEY = "unlockd.pictures";
 const LOOK_KEY = "unlockd.look";
 const RAIL_KEY = "unlockd.rail";
+const OPTIONS_KEY = "unlockd.options";
 const DAY = 86_400_000;
 /** How long an answer of the web API is good without asking again. */
 const KEEP = 5 * 60_000;
@@ -90,22 +96,6 @@ const KEEP = 5 * 60_000;
 const SETTLE = 1500;
 
 const newestFirst = (sessions: Session[]) => [...sessions].sort((a, b) => b.started_at - a.started_at);
-
-function merge(settings: Settings, patch: SettingsPatch): Settings {
-  return {
-    ...settings,
-    ...patch,
-    overlay: { ...settings.overlay, ...patch.overlay },
-    quiver: { ...settings.quiver, ...patch.quiver },
-  };
-}
-
-function join(a: SettingsPatch | null, b: SettingsPatch): SettingsPatch {
-  const next: SettingsPatch = { ...a, ...b };
-  if (a?.overlay || b.overlay) next.overlay = { ...a?.overlay, ...b.overlay };
-  if (a?.quiver || b.quiver) next.quiver = { ...a?.quiver, ...b.quiver };
-  return next;
-}
 
 function unlockIn(set: AchievementSet, achievement: Achievement): AchievementSet {
   const before = set.achievements.find((a) => a.id === achievement.id);
@@ -144,10 +134,11 @@ export class App {
     this.#memory = memory;
     this.store = createStore<AppState>({
       connection: { state: "starting" }, ready: false, failed: null, version: "", account: null, server: "unknown",
-      warnings: [], community: false, sessions: [], games: null, settings: null, sets: {}, progress: this.#read(PROGRESS_KEY) as Record<number, Progress>,
+      warnings: [], community: false, canDuck: false, sessions: [], games: null, settings: null, sets: {}, progress: this.#read(PROGRESS_KEY) as Record<number, Progress>,
       pictures: this.#read(PICTURES_KEY) as Record<number, Pictures>, autostart: null,
       ...NOTHING_YET, round: 0, lastUnlock: null, look: { language: "system", appearance: "graphite", ...this.#read(LOOK_KEY) },
       folded: (this.#read(RAIL_KEY) as { folded?: unknown }).folded === true,
+      options: (this.#read(OPTIONS_KEY) as { open?: unknown }).open !== false,
     });
   }
 
@@ -189,7 +180,7 @@ export class App {
       this.#confirm(settings);
       const news: Partial<AppState> = {
         ready: true, version: status.version, server: status.server,
-        warnings: status.warnings ?? [], community: status.community ?? false, sessions: newestFirst(status.sessions), games,
+        warnings: status.warnings ?? [], community: status.community ?? false, canDuck: status.can_duck ?? false, sessions: newestFirst(status.sessions), games,
       };
       // It may have changed hands while nobody was listening. The first answer changes nothing.
       if (this.store.get().ready) this.#account(status.account, false, news);
@@ -244,6 +235,7 @@ export class App {
         if (data === "online") void this.#fetchProgress();
         break;
       case "overlay.toast":
+      case "overlay.challenges":
         break;
     }
   }
@@ -311,6 +303,11 @@ export class App {
     if (folded === this.store.get().folded) return;
     this.store.set({ folded });
     this.#write(RAIL_KEY, { folded });
+  };
+
+  showOptions = (open: boolean): void => {
+    this.store.set({ options: open });
+    this.#write(OPTIONS_KEY, { open });
   };
 
   onSettingsError: ((error: ApiError) => void) | null = null;

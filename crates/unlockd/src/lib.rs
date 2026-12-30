@@ -5,6 +5,7 @@ pub mod autostart;
 pub mod client;
 pub mod consoles;
 pub mod daemon;
+pub mod duck;
 pub mod error;
 pub mod library;
 pub mod overlay;

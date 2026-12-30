@@ -1,8 +1,8 @@
 ---
 title: Notificaciones
-description: Cambia el estilo, la esquina, el tamaño, el fondo y el sonido de las notificaciones, y qué esperar en tu escritorio.
+description: Cambia el estilo, la esquina, el tamaño, el fondo y el sonido de las notificaciones, sigue los desafíos en curso, y qué esperar en tu escritorio.
 ---
-Abre **Ajustes**, **Notificaciones**. La vista previa de arriba cambia a la vez que tú, y **Mostrarla en mi pantalla** envía una de verdad a tu escritorio.
+Abre **Ajustes**, **Notificaciones**. La vista previa cambia a la vez que tú, y **Mostrarla en mi pantalla** envía una de verdad a tu escritorio. Las opciones están en un panel a la derecha: **Ocultar opciones** deja sola la vista previa.
 
 ![Ajustes de notificaciones, con una vista previa sobre un nivel pixelado](../../assets/docs/es/notifications.webp)
 
@@ -16,9 +16,20 @@ Abre **Ajustes**, **Notificaciones**. La vista previa de arriba cambia a la vez 
 | Fondo | Lo sólido que es. Solo se aclara el fondo, así que el texto se sigue leyendo |
 | Tamaño | Del 75 % al 150 % |
 | Tiempo en pantalla | De 2 a 10 segundos |
-| Sonido | Activado o no. Cada estilo tiene el suyo |
+| Sonido | Activado o no, y a qué volumen. Cada estilo tiene el suyo |
+| Sonido adaptativo | Baja el juego más o menos a la mitad mientras suena el logro, y luego lo devuelve |
 
 Los cambios se aplican al momento, incluso con un juego abierto.
+
+El sonido adaptativo necesita PipeWire con sus herramientas, `pw-dump` y `pw-cli`. En Arch vienen con el paquete `pipewire`. Solo toca el juego: tu música se queda como está.
+
+## Desafíos en curso
+
+Algunos logros se pueden fallar: vencer al jefe sin que te toque, llegar a la salida a tiempo. Mientras lo intentas, su insignia se queda en una esquina. Se va cuando lo consigues o cuando pierdes la oportunidad.
+
+En la pestaña **Desafíos** eliges la esquina, el estilo, el fondo, el tamaño y qué mostrar: solo la insignia, su nombre o todo.
+
+Unlockd muestra los que su autor marcó así en RetroAchievements, igual que los emuladores. Muchos sets no tienen ninguno, y los que ya has conseguido no aparecen. En GNOME y X11 no se muestran.
 
 ## Los seis estilos
 

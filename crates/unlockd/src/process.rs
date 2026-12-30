@@ -120,10 +120,15 @@ pub fn spawn_detached(
     Ok(pid)
 }
 
-/// The process group of the program behind a session, whose id starts with its pid.
-/// `spawn_detached` gives each program its own group, and what it starts stays in it.
+/// The program behind a session, whose id starts with its pid.
+pub fn session_pid(session_id: &str) -> Option<u32> {
+    session_id.split_once('-')?.0.parse().ok()
+}
+
+/// The process group of the program behind a session. `spawn_detached` gives each program its
+/// own group, and what it starts stays in it.
 pub fn session_group(session_id: &str) -> Option<u32> {
-    let pid = Pid::from_raw(session_id.split_once('-')?.0.parse().ok()?)?;
+    let pid = Pid::from_raw(session_pid(session_id)?.try_into().ok()?)?;
     getpgid(Some(pid)).ok()?.as_raw_pid().try_into().ok()
 }
 

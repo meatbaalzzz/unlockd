@@ -16,6 +16,19 @@ export interface Toast {
   game: string | null;
 }
 
+/** An achievement that can be earned right now, until it is failed or earned. */
+export interface Challenge {
+  id: number;
+  title: string;
+  description: string;
+  badge_url: string;
+}
+
+/** How much of a challenge is on screen. */
+export type ChallengeDetail = "badge" | "title" | "full";
+
+export const CHALLENGE_DETAILS: readonly ChallengeDetail[] = ["badge", "title", "full"];
+
 export type Lang = "en" | "es";
 
 export const CORNERS: readonly Corner[] = [

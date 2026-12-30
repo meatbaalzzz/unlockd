@@ -21,6 +21,8 @@ export interface ToastStageProps {
   scale?: number;
   durationMs?: number;
   sound?: boolean;
+  /** From 0 to 1. */
+  volume?: number;
   lang?: Lang;
   /** Pixels between the toast and the edges. */
   margin?: number;
@@ -28,6 +30,8 @@ export interface ToastStageProps {
   viewport?: boolean;
   /** True when something is showing or waiting. The overlay uses it to hide its window. */
   onActiveChange?: (active: boolean) => void;
+  /** A toast starts to play, and its sound with it. */
+  onStart?: (toast: Toast) => void;
 }
 
 interface Item {
@@ -44,8 +48,8 @@ const nothing = (): null => null;
 
 /** Places toasts in one of the six corners and plays them one at a time. */
 export function ToastStage({
-  ref, position, theme, opacity, scale, durationMs = 5000, sound, lang = "en",
-  margin = 24, viewport = false, onActiveChange,
+  ref, position, theme, opacity, scale, durationMs = 5000, sound, volume, lang = "en",
+  margin = 24, viewport = false, onActiveChange, onStart,
 }: ToastStageProps) {
   const [queue] = useState(() => new PlayQueue<Item>());
   const serial = useRef(0);
@@ -56,6 +60,12 @@ export function ToastStage({
     push: (toast) => queue.push({ key: ++serial.current, toast }),
     clear: () => queue.clear(),
   }), [queue]);
+
+  const starts = useRef(onStart);
+  starts.current = onStart;
+  useEffect(() => {
+    if (current) starts.current?.(current.toast);
+  }, [current]);
 
   const active = current !== null;
   const report = useRef(onActiveChange);
@@ -91,6 +101,7 @@ export function ToastStage({
           {...(opacity === undefined ? {} : { opacity })}
           {...(scale === undefined ? {} : { scale })}
           {...(sound === undefined ? {} : { sound })}
+          {...(volume === undefined ? {} : { volume })}
         />
       ) : null}
     </div>

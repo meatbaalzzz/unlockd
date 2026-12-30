@@ -2,7 +2,7 @@
 
 use std::env;
 
-use unlockd_types::{Language, RaGame, Toast, ToastKind};
+use unlockd_types::{Challenge, Language, RaGame, Toast, ToastKind};
 
 fn spanish(language: Language) -> bool {
     match language {
@@ -55,6 +55,20 @@ pub fn mastery(language: Language, ra: &RaGame) -> Toast {
         points: None,
         badge_url: ra.icon_url.clone(),
         game: Some(ra.title.clone()),
+    }
+}
+
+pub fn preview_challenge(language: Language) -> Challenge {
+    let (title, description) = if spanish(language) {
+        ("Sin tocar el suelo", "Llega a la salida sin caerte")
+    } else {
+        ("Feet Off the Floor", "Reach the exit without falling")
+    };
+    Challenge {
+        id: 0,
+        title: title.into(),
+        description: description.into(),
+        badge_url: String::new(),
     }
 }
 

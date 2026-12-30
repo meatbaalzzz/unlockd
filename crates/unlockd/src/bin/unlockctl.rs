@@ -688,6 +688,11 @@ fn event_text(e: &Value) -> String {
             data["title"].as_str().unwrap_or("?"),
             data["description"].as_str().unwrap_or("?")
         ),
+        "overlay.challenges" => {
+            let list = data.as_array().map_or(&[][..], Vec::as_slice);
+            let titles = list.iter().filter_map(|c| c["title"].as_str());
+            titles.collect::<Vec<_>>().join(", ")
+        }
         "library.changed" => format!("{} games", data.as_array().map_or(0, Vec::len)),
         "account.changed" if data.is_null() => "logged out".into(),
         "account.changed" => data["display_name"].as_str().unwrap_or("?").into(),

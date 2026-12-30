@@ -17,6 +17,8 @@ pub const UNL_WRONG_CONSOLE: c_int = 6;
 pub const UNL_EVENT_UNLOCKED: c_int = 1;
 pub const UNL_EVENT_COMPLETED: c_int = 2;
 pub const UNL_EVENT_REFUSED: c_int = 3;
+pub const UNL_EVENT_CHALLENGE_SHOWN: c_int = 4;
+pub const UNL_EVENT_CHALLENGE_HIDDEN: c_int = 5;
 
 pub const UNL_DONE_LOGIN: c_int = 1;
 pub const UNL_DONE_LOAD: c_int = 2;

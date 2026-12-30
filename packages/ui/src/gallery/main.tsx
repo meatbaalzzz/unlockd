@@ -1,10 +1,10 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Badge, BADGES, BadgeUnlock, Button, CORNERS, Dialog, GameScene, Icon, IconButton, ICONS, Led, LogoMark,
+  Badge, BADGES, BadgeUnlock, Button, CHALLENGE_DETAILS, ChallengeTray, CORNERS, Dialog, GameScene, getBadge, Icon, IconButton, ICONS, Led, LogoMark,
   Progress, SegmentedControl, setMotionPreference, Slider, Switch, TextField, THEME_INFO, TOAST_THEMES,
-  ToastStage, travel, UnlockToast, Wordmark,
-  type BadgeUnlockHandle, type Corner, type Lang, type MotionPreference, type SceneName, type ToastStageHandle,
+  toDataUri, ToastStage, travel, UnlockToast, Wordmark,
+  type BadgeUnlockHandle, type ChallengeDetail, type Corner, type Lang, type MotionPreference, type SceneName, type ToastStageHandle,
   type ToastTheme, type UnlockToastHandle,
 } from "../index";
 import "../styles/index.css";
@@ -51,6 +51,7 @@ function Gallery() {
         <Motion />
         <Playground lang={lang} />
         <AllThemes lang={lang} />
+        <Challenges lang={lang} />
         <Badges lang={lang} />
         <Brand />
         <section>
@@ -114,6 +115,42 @@ function Playground({ lang }: { lang: Lang }) {
             <Led state={active ? "live" : "standby"} label={active ? "Playing" : "Idle"} />
           </div>
         </div>
+      </div>
+    </section>
+  );
+}
+
+const TASKS = [
+  { id: 1, badge: "split-clock", en: ["Under Two Minutes", "Finish the level in less than two minutes without the checkpoint"], es: ["En menos de dos minutos", "Termina el nivel en menos de dos minutos sin usar el punto de control"] },
+  { id: 2, badge: "gone-fishing", en: ["Dry Boots", "Cross the marsh without touching the water"], es: ["Botas secas", "Cruza la marisma sin tocar el agua"] },
+] as const;
+
+function Challenges({ lang }: { lang: Lang }) {
+  const [count, setCount] = useState(2);
+  const [detail, setDetail] = useState<ChallengeDetail>("title");
+  const [opacity, setOpacity] = useState(0.85);
+  const list = TASKS.slice(0, count).map(({ id, badge, ...text }) => ({
+    id, title: text[lang][0], description: text[lang][1], badge_url: toDataUri(getBadge(badge)),
+  }));
+  return (
+    <section id="challenges">
+      <div className="g-head">
+        <h2>Challenges in progress</h2>
+        <SegmentedControl label="Detail" size="sm" value={detail} onValueChange={setDetail} options={options(CHALLENGE_DETAILS)} />
+        <Slider label="Opacity" min={0.3} max={1} step={0.05} value={opacity} onValueChange={setOpacity} />
+        <Button size="sm" onClick={() => setCount((n) => (n + 1) % 3)}>One more, or none</Button>
+      </div>
+      <div className="g-themes">
+        {TOAST_THEMES.map((theme, i) => (
+          <figure key={theme}>
+            <div className="g-screen g-screen--small">
+              <GameScene scene={i % 2 ? "noon" : "dusk"} />
+              <div style={{ position: "absolute", right: 16, bottom: 16 }}>
+                <ChallengeTray challenges={list} theme={theme} detail={detail} opacity={opacity} lang={lang} />
+              </div>
+            </div>
+          </figure>
+        ))}
       </div>
     </section>
   );

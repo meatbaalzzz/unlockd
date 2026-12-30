@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-challenges-ready"
+description = "Enables the challenges_ready command without any pre-configured scope."
+commands.allow = ["challenges_ready"]
+
+[[permission]]
+identifier = "deny-challenges-ready"
+description = "Denies the challenges_ready command without any pre-configured scope."
+commands.deny = ["challenges_ready"]

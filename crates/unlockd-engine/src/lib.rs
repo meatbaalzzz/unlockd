@@ -19,7 +19,9 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use unlockd_types::{Account, Achievement, AchievementSet, RaGame, ServerState, SessionState};
+use unlockd_types::{
+    Account, Achievement, AchievementSet, Challenge, RaGame, ServerState, SessionState,
+};
 
 use http::Http;
 use session::Msg;
@@ -74,6 +76,8 @@ pub struct SessionInfo {
     pub dropped_frames: u64,
     pub unlocked: u32,
     pub total: u32,
+    /// What the player is in the middle of, oldest first.
+    pub challenges: Vec<Challenge>,
     /// Milliseconds since the Unix epoch.
     pub started_at: i64,
 }

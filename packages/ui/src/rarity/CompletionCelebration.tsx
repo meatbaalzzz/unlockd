@@ -43,7 +43,7 @@ const RING = Array.from({ length: 16 }, (_, i) => {
  * and focus go through it, and any click or key also ends it.
  */
 export function CompletionCelebration({
-  art, title, detail, count, badges = [], sound = false, volume = 1, viewport = false, onDone,
+  art, title, detail, count, badges = [], sound = false, volume, viewport = false, onDone,
 }: CompletionCelebrationProps) {
   const root = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
