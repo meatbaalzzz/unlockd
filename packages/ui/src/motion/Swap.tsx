@@ -35,7 +35,9 @@ export function Swap({ id, from = null, className, children }: SwapProps) {
 
   useLayout(() => {
     if (first.current === id && !leaving) return;
-    const enter = from ? slip(entering.current, "in", from) : fade(entering.current, "in", { delay: 0.06 });
+    // Long enough for the old words to thin out before the new ones are read over them.
+    const delay = 0.08;
+    const enter = from ? slip(entering.current, "in", from, { delay }) : fade(entering.current, "in", { delay });
     const exit = fade(exiting.current, "out", { onDone: () => setLeaving(null) });
     return () => {
       enter.stop();
